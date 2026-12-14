@@ -1,0 +1,248 @@
+import React, { useState } from 'react';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { formatNaira, riderApi } from '../../services/api';
+import type { DeliveryAssignment } from '../../types/rider';
+
+interface DeliveryDetailScreenProps {
+  token: string;
+  delivery: DeliveryAssignment;
+  onBack: () => void;
+  onUpdated: (updated: DeliveryAssignment) => void;
+}
+
+export function DeliveryDetailScreen({
+  token,
+  delivery,
+  onBack,
+  onUpdated,
+}: DeliveryDetailScreenProps) {
+  const [pin, setPin] = useState('');
+  const [issueNote, setIssueNote] = useState('');
+  const [showIssueBox, setShowIssueBox] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const addr = delivery.order?.deliveryAddress;
+
+  const runAction = async (fn: () => Promise<{ delivery: DeliveryAssignment }>) => {
+    setBusy(true);
+    try {
+      const res = await fn();
+      onUpdated(res.delivery);
+    } catch (err) {
+      Alert.alert('Action Failed', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      <Pressable onPress={onBack} style={styles.backBtn}>
+        <Text style={styles.backText}>← Back to Deliveries</Text>
+      </Pressable>
+
+      <View style={styles.card}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.orderId}>{delivery.orderId}</Text>
+          <Text style={styles.status}>{delivery.status.replace('_', ' ')}</Text>
+        </View>
+        <Text style={styles.fee}>Rider Payout: {formatNaira(delivery.riderFee)}</Text>
+      </View>
+
+      {/* Customer & Address */}
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Customer &amp; Drop-Off</Text>
+        <Text style={styles.bold}>{addr?.fullName || 'Customer'}</Text>
+        <Text style={styles.muted}>
+          {addr?.streetAddress}, {addr?.cityOrLga || addr?.cityOrLGA}, {addr?.state}
+        </Text>
+        {addr?.landmark ? <Text style={styles.muted}>Landmark: {addr.landmark}</Text> : null}
+
+        {addr?.phoneNumber ? (
+          <Pressable
+            onPress={() => Linking.openURL(`tel:${addr.phoneNumber}`)}
+            style={styles.callBtn}
+          >
+            <Text style={styles.callText}>Call Customer ({addr.phoneNumber})</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* Items */}
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Package Items</Text>
+        {(delivery.order?.items || []).map((item, idx) => (
+          <View key={`${item.productId}-${idx}`} style={styles.itemRow}>
+            <Text style={styles.itemName}>
+              {item.quantity}x {item.productName}
+            </Text>
+            <Text style={styles.itemSub}>{formatNaira(item.subtotal)}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Workflow Actions */}
+      {delivery.status === 'assigned' && (
+        <View style={styles.actionRow}>
+          <Pressable
+            disabled={busy}
+            onPress={() => runAction(() => riderApi.rejectDelivery(token, delivery.id))}
+            style={[styles.btn, styles.btnDanger]}
+          >
+            <Text style={styles.btnDangerText}>Reject</Text>
+          </Pressable>
+          <Pressable
+            disabled={busy}
+            onPress={() => runAction(() => riderApi.acceptDelivery(token, delivery.id))}
+            style={[styles.btn, styles.btnPrimary]}
+          >
+            <Text style={styles.btnPrimaryText}>Accept Delivery</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {delivery.status === 'accepted' && (
+        <Pressable
+          disabled={busy}
+          onPress={() => runAction(() => riderApi.updateStatus(token, delivery.id, 'picked_up'))}
+          style={[styles.btn, styles.btnPrimary]}
+        >
+          <Text style={styles.btnPrimaryText}>Confirm Pickup</Text>
+        </Pressable>
+      )}
+
+      {delivery.status === 'picked_up' && (
+        <Pressable
+          disabled={busy}
+          onPress={() => runAction(() => riderApi.updateStatus(token, delivery.id, 'in_transit'))}
+          style={[styles.btn, styles.btnPrimary]}
+        >
+          <Text style={styles.btnPrimaryText}>Start Transit</Text>
+        </Pressable>
+      )}
+
+      {(delivery.status === 'in_transit' || delivery.status === 'picked_up') && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Customer Delivery PIN</Text>
+          <Text style={styles.muted}>
+            Ask the customer for their 4-digit PIN to complete delivery and credit your payout.
+          </Text>
+          <TextInput
+            style={styles.pinInput}
+            placeholder="Enter 4-digit PIN"
+            keyboardType="number-pad"
+            maxLength={4}
+            value={pin}
+            onChangeText={setPin}
+          />
+          <Pressable
+            disabled={busy || pin.length < 4}
+            onPress={() => runAction(() => riderApi.completeDelivery(token, delivery.id, pin))}
+            style={[styles.btn, styles.btnPrimary, pin.length < 4 && { opacity: 0.5 }]}
+          >
+            <Text style={styles.btnPrimaryText}>Verify PIN &amp; Complete</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {delivery.status !== 'delivered' && delivery.status !== 'rejected' && (
+        <View style={styles.card}>
+          <Pressable onPress={() => setShowIssueBox((p) => !p)}>
+            <Text style={styles.issueToggle}>
+              {showIssueBox ? 'Hide Issue Form' : 'Report a Delivery Issue'}
+            </Text>
+          </Pressable>
+          {showIssueBox && (
+            <View style={{ gap: 10, marginTop: 10 }}>
+              <TextInput
+                style={styles.issueInput}
+                placeholder="Describe issue (e.g. customer unreachable)..."
+                value={issueNote}
+                onChangeText={setIssueNote}
+                multiline
+              />
+              <Pressable
+                disabled={busy || !issueNote.trim()}
+                onPress={() =>
+                  runAction(() => riderApi.reportIssue(token, delivery.id, issueNote.trim()))
+                }
+                style={[styles.btn, styles.btnDark]}
+              >
+                <Text style={styles.btnDarkText}>Submit Issue</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#F4F5F2' },
+  content: { padding: 16, gap: 12, paddingBottom: 36 },
+  backBtn: { paddingVertical: 6 },
+  backText: { fontSize: 13, fontWeight: '700', color: '#141414' },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderId: { fontSize: 18, fontWeight: '800', color: '#141414' },
+  status: { fontSize: 12, fontWeight: '700', color: '#4D7C0F', textTransform: 'capitalize' },
+  fee: { fontSize: 14, fontWeight: '700', color: '#141414' },
+  sectionTitle: { fontSize: 13, fontWeight: '800', color: '#141414', marginBottom: 2 },
+  bold: { fontSize: 15, fontWeight: '700', color: '#141414' },
+  muted: { fontSize: 12, color: '#555' },
+  callBtn: {
+    marginTop: 8,
+    backgroundColor: '#141414',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  callText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+  itemName: { fontSize: 13, color: '#141414', flex: 1 },
+  itemSub: { fontSize: 13, fontWeight: '700', color: '#141414' },
+  actionRow: { flexDirection: 'row', gap: 10 },
+  btn: { flex: 1, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  btnPrimary: { backgroundColor: '#94C83D' },
+  btnPrimaryText: { color: '#141414', fontSize: 14, fontWeight: '800' },
+  btnDanger: { backgroundColor: '#FEE2E2' },
+  btnDangerText: { color: '#B91C1C', fontSize: 14, fontWeight: '800' },
+  btnDark: { backgroundColor: '#141414' },
+  btnDarkText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  pinInput: {
+    backgroundColor: '#F4F5F2',
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 6,
+    textAlign: 'center',
+    marginVertical: 6,
+  },
+  issueToggle: { fontSize: 13, fontWeight: '700', color: '#B91C1C' },
+  issueInput: {
+    backgroundColor: '#F4F5F2',
+    borderRadius: 12,
+    padding: 12,
+    minHeight: 70,
+    textAlignVertical: 'top',
+  },
+});
+

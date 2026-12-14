@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import { formatNaira } from '../../services/api';
+import type { DeliveryAssignment, RiderProfile } from '../../types/rider';
+
+interface DeliveriesScreenProps {
+  profile: RiderProfile | null;
+  deliveries: DeliveryAssignment[];
+  refreshing: boolean;
+  onRefresh: () => void;
+  onToggleOnline: (next: boolean) => void;
+  onSelectDelivery: (delivery: DeliveryAssignment) => void;
+}
+
+export function DeliveriesScreen({
+  profile,
+  deliveries,
+  refreshing,
+  onRefresh,
+  onToggleOnline,
+  onSelectDelivery,
+}: DeliveriesScreenProps) {
+  const [tab, setTab] = useState<'active' | 'completed'>('active');
+
+  const filtered = deliveries.filter((d) =>
+    tab === 'active'
+      ? d.status !== 'delivered' && d.status !== 'rejected'
+      : d.status === 'delivered'
+  );
+
+  const isApproved = profile?.verificationStatus === 'approved';
+
+  return (
+    <View style={styles.root}>
+      {/* Top Status Card */}
+      <View style={styles.headerCard}>
+        <View>
+          <Text style={styles.headerLabel}>Rider Status</Text>
+          <Text style={styles.headerTitle}>
+            {profile?.isOnline ? 'Online & Ready' : 'Offline'}
+          </Text>
+        </View>
+        <Switch
+          value={Boolean(profile?.isOnline)}
+          onValueChange={onToggleOnline}
+          disabled={!isApproved}
+          trackColor={{ false: '#333', true: '#94C83D' }}
+          thumbColor="#FFFFFF"
+        />
+      </View>
+
+      {!isApproved && (
+        <View style={styles.pendingBanner}>
+          <Text style={styles.pendingText}>
+            Verification status: {profile?.verificationStatus ?? 'pending'}. An admin must approve your account before you can go online.
+          </Text>
+        </View>
+      )}
+
+      {/* Tabs */}
+      <View style={styles.tabs}>
+        <Pressable
+          onPress={() => setTab('active')}
+          style={[styles.tab, tab === 'active' && styles.tabActive]}
+        >
+          <Text style={[styles.tabText, tab === 'active' && styles.tabTextActive]}>
+            Active ({deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'rejected').length})
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setTab('completed')}
+          style={[styles.tab, tab === 'completed' && styles.tabActive]}
+        >
+          <Text style={[styles.tabText, tab === 'completed' && styles.tabTextActive]}>
+            Completed ({deliveries.filter((d) => d.status === 'delivered').length})
+          </Text>
+        </Pressable>
+      </View>
+
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => item.id}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No {tab} deliveries</Text>
+            <Text style={styles.emptySub}>Pull down to refresh your dispatch queue.</Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <Pressable style={styles.card} onPress={() => onSelectDelivery(item)}>
+            <View style={styles.cardTop}>
+              <Text style={styles.orderId}>{item.orderId}</Text>
+              <View style={styles.statusPill}>
+                <Text style={styles.statusText}>{item.status.replace('_', ' ')}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.customerName}>
+              {item.order?.deliveryAddress?.fullName || 'Shoply Customer'}
+            </Text>
+            <Text style={styles.address} numberOfLines={2}>
+              {item.order?.deliveryAddress?.streetAddress},{' '}
+              {item.order?.deliveryAddress?.cityOrLga || item.order?.deliveryAddress?.cityOrLGA},{' '}
+              {item.order?.deliveryAddress?.state}
+            </Text>
+
+            <View style={styles.cardBottom}>
+              <Text style={styles.fee}>Fee: {formatNaira(item.riderFee)}</Text>
+              <Text style={styles.cta}>Open Details →</Text>
+            </View>
+          </Pressable>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#F4F5F2', paddingHorizontal: 16, paddingTop: 12 },
+  headerCard: {
+    backgroundColor: '#141414',
+    borderRadius: 20,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  headerLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
+  headerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 2 },
+  pendingBanner: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+  },
+  pendingText: { color: '#92400E', fontSize: 12, fontWeight: '600' },
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 12,
+  },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  tabActive: { backgroundColor: '#94C83D' },
+  tabText: { fontSize: 13, fontWeight: '700', color: '#666' },
+  tabTextActive: { color: '#141414' },
+  list: { paddingBottom: 24, gap: 12 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderId: { fontSize: 15, fontWeight: '800', color: '#141414' },
+  statusPill: {
+    backgroundColor: '#ECFCCB',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  statusText: { fontSize: 11, fontWeight: '700', color: '#3F6212', textTransform: 'capitalize' },
+  customerName: { fontSize: 14, fontWeight: '700', color: '#141414', marginTop: 8 },
+  address: { fontSize: 12, color: '#555', marginTop: 2 },
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  fee: { fontSize: 13, fontWeight: '800', color: '#141414' },
+  cta: { fontSize: 12, fontWeight: '700', color: '#4D7C0F' },
+  empty: { paddingVertical: 48, alignItems: 'center' },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#141414' },
+  emptySub: { fontSize: 12, color: '#666', marginTop: 4 },
+});
+
