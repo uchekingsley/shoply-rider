@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   SafeAreaView,
   ScrollView,
@@ -8,23 +7,34 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { riderApi, formatNaira } from '../../services/api';
-import { DeliveryAssignment } from '../../types/rider';
-
-const THEME = {
-  obsidian: '#141414',
-  lime: '#94C83D',
-  bg: '#F4F5F2',
-  card: '#FFFFFF',
-  border: '#E5E7EB',
-  muted: '#6B7280',
-  danger: '#DC2626',
-  warning: '#D97706',
-  success: '#16A34A',
-};
+import {
+  DEFAULT_LAGOS_HUB,
+  formatDistanceLabel,
+  formatEtaLabel,
+  geocodeAddress,
+  type LngLat,
+  type RouteSummary,
+} from '../../services/mapbox';
+import {
+  pickRiderImage,
+  uploadImageToSupabase,
+  type PickedImage,
+} from '../../services/mediaUpload';
+import {
+  ActionButton,
+  DeliveryMapView,
+  HeaderBar,
+  StateResultView,
+  SummaryHero,
+  SurfaceCard,
+} from '../../shared/components';
+import { useRiderStore } from '../../store/useRiderStore';
+import { THEME } from '../../shared/theme';
+import type { DeliveryAssignment } from '../../types/rider';
 
 interface ActiveDeliveryProps {
   delivery: DeliveryAssignment;
@@ -33,7 +43,7 @@ interface ActiveDeliveryProps {
   onBack: () => void;
 }
 
-function getDeliveryDisplay(delivery: DeliveryAssignment) {
+export function getDeliveryDisplay(delivery: DeliveryAssignment) {
   const addr = delivery.order?.deliveryAddress;
   const city = addr?.cityOrLga || addr?.cityOrLGA || '';
   const dropoffAddress = addr
@@ -52,34 +62,6 @@ function getDeliveryDisplay(delivery: DeliveryAssignment) {
   };
 }
 
-function HeaderBar({
-  title,
-  onBack,
-  rightText,
-}: {
-  title: string;
-  onBack?: () => void;
-  rightText?: string;
-}) {
-  return (
-    <View style={styles.header}>
-      {onBack ? (
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>←</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.backBtnPlaceholder} />
-      )}
-      <Text style={styles.headerTitle}>{title}</Text>
-      {rightText ? (
-        <Text style={styles.headerRight}>{rightText}</Text>
-      ) : (
-        <View style={styles.backBtnPlaceholder} />
-      )}
-    </View>
-  );
-}
-
 // 1. AssignmentDetailsScreen
 export function AssignmentDetailsScreen({
   delivery,
@@ -91,27 +73,21 @@ export function AssignmentDetailsScreen({
   const [loading, setLoading] = useState(false);
   const info = getDeliveryDisplay(delivery);
 
-  const handleAccept = async () => {
+  const handleAction = async (kind: 'accept' | 'reject') => {
     setLoading(true);
     try {
-      const res = await riderApi.acceptDelivery(token, delivery.id);
+      const res =
+        kind === 'accept'
+          ? await riderApi.acceptDelivery(token, delivery.id)
+          : await riderApi.rejectDelivery(token, delivery.id);
       onUpdated(res.delivery);
-      onNavigateToPickup();
+      if (kind === 'accept') {
+        onNavigateToPickup();
+      } else {
+        onBack();
+      }
     } catch (e: unknown) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to accept');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReject = async () => {
-    setLoading(true);
-    try {
-      const res = await riderApi.rejectDelivery(token, delivery.id);
-      onUpdated(res.delivery);
-      onBack();
-    } catch (e: unknown) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to reject');
+      Alert.alert('Error', e instanceof Error ? e.message : `Failed to ${kind}`);
     } finally {
       setLoading(false);
     }
@@ -122,54 +98,46 @@ export function AssignmentDetailsScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Assignment Details" onBack={onBack} rightText={`#${info.orderNumber}`} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.payoutBanner}>
-          <Text style={styles.payoutLabel}>Estimated Rider Payout</Text>
-          <Text style={styles.payoutValue}>{formatNaira(info.payout)}</Text>
-          <Text style={styles.payoutSub}>Order Value: {formatNaira(info.orderTotal)}</Text>
-        </View>
+        <SummaryHero
+          label="Estimated Rider Payout"
+          value={formatNaira(info.payout)}
+          subtitle={`Order Value: ${formatNaira(info.orderTotal)}`}
+        />
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>PICKUP LOCATION</Text>
+        <SurfaceCard label="PICKUP LOCATION">
           <Text style={styles.placeTitle}>{info.pickupName}</Text>
           <Text style={styles.placeAddr}>{info.pickupAddress}</Text>
-        </View>
+        </SurfaceCard>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>DROP-OFF LOCATION</Text>
+        <SurfaceCard label="DROP-OFF LOCATION">
           <Text style={styles.placeTitle}>{info.customerName}</Text>
           <Text style={styles.placeAddr}>{info.dropoffAddress}</Text>
           {info.customerPhone ? (
             <Text style={styles.phoneText}>Tel: {info.customerPhone}</Text>
           ) : null}
-        </View>
+        </SurfaceCard>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>ITEMS ({info.itemsCount})</Text>
+        <SurfaceCard label={`ITEMS (${info.itemsCount})`}>
           <Text style={styles.mutedText}>
             Handle with care. Verify order number #{info.orderNumber} at pickup.
           </Text>
-        </View>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerRow}>
-        <TouchableOpacity
-          style={[styles.secondaryBtn, styles.flex1]}
-          onPress={handleReject}
+        <ActionButton
+          title="Decline"
+          variant="secondary"
+          style={styles.flex1}
+          onPress={() => handleAction('reject')}
           disabled={loading}
-        >
-          <Text style={styles.secondaryBtnText}>Decline</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.primaryBtn, styles.flex2]}
-          onPress={handleAccept}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color={THEME.obsidian} />
-          ) : (
-            <Text style={styles.primaryBtnText}>Accept Delivery</Text>
-          )}
-        </TouchableOpacity>
+        />
+        <ActionButton
+          title="Accept Delivery"
+          style={styles.flex2}
+          onPress={() => handleAction('accept')}
+          loading={loading}
+        />
       </View>
     </SafeAreaView>
   );
@@ -188,31 +156,43 @@ export function NavigationToPickupScreen({
   onReportIssue: () => void;
 }) {
   const info = getDeliveryDisplay(delivery);
+  const riderCoords = useRiderStore((s) => s.riderCoords);
+  const origin: LngLat | null = riderCoords ? [riderCoords.lng, riderCoords.lat] : null;
+  const [route, setRoute] = useState<RouteSummary | null>(null);
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
-      <HeaderBar title="Head to Pickup" onBack={onBack} rightText="1.8 km" />
+      <HeaderBar
+        title="Head to Pickup"
+        onBack={onBack}
+        rightText={route ? formatDistanceLabel(route.distanceKm) : 'Mapbox'}
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.mapPlaceholder}>
-          <Text style={styles.mapBadge}>LIVE ROUTE TO PICKUP</Text>
-          <Text style={styles.mapTitle}>{info.pickupName}</Text>
-          <Text style={styles.mapSub}>{info.pickupAddress}</Text>
-        </View>
+        <DeliveryMapView
+          badgeText="LIVE ROUTE TO PICKUP"
+          title={info.pickupName}
+          subtitle={info.pickupAddress}
+          origin={origin}
+          destination={DEFAULT_LAGOS_HUB}
+          height={330}
+          navigationMode
+          onRouteLoaded={setRoute}
+        />
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>NEXT TURN</Text>
-          <Text style={styles.placeTitle}>Head north toward {info.pickupName}</Text>
-          <Text style={styles.mutedText}>Estimated arrival: 6 mins</Text>
-        </View>
+        <SurfaceCard label="IN-APP TURN-BY-TURN">
+          <Text style={styles.placeTitle}>
+            {route?.steps?.[0]?.instruction || `Proceed toward ${info.pickupName}`}
+          </Text>
+          <Text style={styles.mutedText}>
+            {route ? `${formatDistanceLabel(route.distanceKm)} • ${formatEtaLabel(route.durationMinutes)}` : 'Calculating live Mapbox route...'}
+          </Text>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={onArrived}>
-          <Text style={styles.primaryBtnText}>I Have Arrived at Pickup</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ghostBtn} onPress={onReportIssue}>
-          <Text style={styles.ghostDangerText}>Report an Issue</Text>
-        </TouchableOpacity>
+        <ActionButton title="I Have Arrived at Pickup" onPress={onArrived} />
+        <ActionButton title="Report an Issue" variant="ghost" onPress={onReportIssue} />
       </View>
     </SafeAreaView>
   );
@@ -234,26 +214,23 @@ export function ArrivedAtPickupScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Arrived at Pickup" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.statusHero}>
-          <Text style={styles.statusHeroIcon}>📍</Text>
+        <SurfaceCard style={styles.centerCard}>
+          <Ionicons name="location" size={36} color={THEME.colors.obsidian} />
           <Text style={styles.statusHeroTitle}>You are at {info.pickupName}</Text>
           <Text style={styles.statusHeroSub}>
             Show order #{info.orderNumber} to the merchant staff to collect the package.
           </Text>
-        </View>
+        </SurfaceCard>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>PICKUP CHECKLIST</Text>
+        <SurfaceCard label="PICKUP CHECKLIST">
           <Text style={styles.checkItem}>• Verify order number #{info.orderNumber}</Text>
           <Text style={styles.checkItem}>• Confirm {info.itemsCount} item(s) sealed</Text>
           <Text style={styles.checkItem}>• Check for fragile labels</Text>
-        </View>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={onProceedToConfirm}>
-          <Text style={styles.primaryBtnText}>Confirm Package Pickup</Text>
-        </TouchableOpacity>
+        <ActionButton title="Confirm Package Pickup" onPress={onProceedToConfirm} />
       </View>
     </SafeAreaView>
   );
@@ -293,31 +270,32 @@ export function PickupConfirmationScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Confirm Pickup" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>ORDER SUMMARY</Text>
+        <SurfaceCard label="ORDER SUMMARY">
           <Text style={styles.placeTitle}>Order #{info.orderNumber}</Text>
-          <Text style={styles.mutedText}>{info.itemsCount} item(s) • {info.pickupName}</Text>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.card, checked && styles.cardActive]}
-          onPress={() => setChecked(!checked)}
-        >
-          <Text style={styles.placeTitle}>
-            {checked ? '☑' : '☐'} I have collected and verified all items
+          <Text style={styles.mutedText}>
+            {info.itemsCount} item(s) • {info.pickupName}
           </Text>
+        </SurfaceCard>
+
+        <SurfaceCard active={checked} onPress={() => setChecked(!checked)}>
+          <View style={styles.checkRow}>
+            <Ionicons
+              name={checked ? 'checkbox' : 'square-outline'}
+              size={22}
+              color={checked ? THEME.colors.obsidian : THEME.colors.muted}
+            />
+            <Text style={styles.placeTitle}>I have collected and verified all items</Text>
+          </View>
           <Text style={styles.mutedText}>Tap to confirm package seal is intact.</Text>
-        </TouchableOpacity>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleConfirmPickup} disabled={loading}>
-          {loading ? (
-            <ActivityIndicator color={THEME.obsidian} />
-          ) : (
-            <Text style={styles.primaryBtnText}>Start Delivery to Customer</Text>
-          )}
-        </TouchableOpacity>
+        <ActionButton
+          title="Start Delivery to Customer"
+          onPress={handleConfirmPickup}
+          loading={loading}
+        />
       </View>
     </SafeAreaView>
   );
@@ -333,7 +311,21 @@ export function InTransitScreen({
   onReportIssue,
 }: ActiveDeliveryProps & { onArrivedAtCustomer: () => void; onReportIssue: () => void }) {
   const [loading, setLoading] = useState(false);
+  const [destCoords, setDestCoords] = useState<LngLat | null>(null);
+  const [route, setRoute] = useState<RouteSummary | null>(null);
+  const riderCoords = useRiderStore((s) => s.riderCoords);
+  const origin: LngLat | null = riderCoords ? [riderCoords.lng, riderCoords.lat] : null;
   const info = getDeliveryDisplay(delivery);
+
+  useEffect(() => {
+    let active = true;
+    void geocodeAddress(info.dropoffAddress).then((coords) => {
+      if (active && coords) setDestCoords(coords);
+    });
+    return () => {
+      active = false;
+    };
+  }, [info.dropoffAddress]);
 
   const handleMarkArrived = async () => {
     setLoading(true);
@@ -351,32 +343,47 @@ export function InTransitScreen({
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
-      <HeaderBar title="In Transit" onBack={onBack} rightText="ETA 9m" />
+      <HeaderBar
+        title="In Transit"
+        onBack={onBack}
+        rightText={route ? formatEtaLabel(route.durationMinutes) : 'ETA --'}
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.mapPlaceholder}>
-          <Text style={styles.mapBadge}>EN ROUTE TO CUSTOMER</Text>
-          <Text style={styles.mapTitle}>{info.customerName}</Text>
-          <Text style={styles.mapSub}>{info.dropoffAddress}</Text>
-        </View>
+        <DeliveryMapView
+          badgeText="EN ROUTE TO CUSTOMER"
+          title={info.customerName}
+          subtitle={info.dropoffAddress}
+          origin={origin}
+          destination={destCoords || DEFAULT_LAGOS_HUB}
+          height={330}
+          navigationMode
+          onRouteLoaded={setRoute}
+        />
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>CUSTOMER CONTACT</Text>
+        <SurfaceCard label="LIVE ROUTE STEPS">
+          <Text style={styles.placeTitle}>
+            {route?.steps?.[0]?.instruction || `Follow Mapbox route to ${info.customerName}`}
+          </Text>
+          <Text style={styles.mutedText}>
+            {route ? `${formatDistanceLabel(route.distanceKm)} • ${formatEtaLabel(route.durationMinutes)}` : info.dropoffAddress}
+          </Text>
+        </SurfaceCard>
+
+        <SurfaceCard label="CUSTOMER CONTACT">
           <Text style={styles.placeTitle}>{info.customerName}</Text>
-          <Text style={styles.phoneText}>{info.customerPhone || 'Phone available on arrival'}</Text>
-        </View>
+          <Text style={styles.phoneText}>
+            {info.customerPhone || 'Phone available on arrival'}
+          </Text>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleMarkArrived} disabled={loading}>
-          {loading ? (
-            <ActivityIndicator color={THEME.obsidian} />
-          ) : (
-            <Text style={styles.primaryBtnText}>Arrived at Customer</Text>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ghostBtn} onPress={onReportIssue}>
-          <Text style={styles.ghostDangerText}>Report Delivery Issue</Text>
-        </TouchableOpacity>
+        <ActionButton
+          title="Arrived at Customer"
+          onPress={handleMarkArrived}
+          loading={loading}
+        />
+        <ActionButton title="Report Delivery Issue" variant="ghost" onPress={onReportIssue} />
       </View>
     </SafeAreaView>
   );
@@ -400,27 +407,26 @@ export function CustomerArrivalScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Customer Arrival" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.statusHero}>
-          <Text style={styles.statusHeroIcon}>🏠</Text>
+        <SurfaceCard style={styles.centerCard}>
+          <Ionicons name="home" size={36} color={THEME.colors.obsidian} />
           <Text style={styles.statusHeroTitle}>Arrived at {info.customerName}</Text>
           <Text style={styles.statusHeroSub}>{info.dropoffAddress}</Text>
-        </View>
+        </SurfaceCard>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>HANDOVER INSTRUCTIONS</Text>
+        <SurfaceCard label="HANDOVER INSTRUCTIONS">
           <Text style={styles.mutedText}>
             Meet the customer and ask for their 4-digit delivery PIN to complete this order.
           </Text>
-        </View>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={onEnterPin}>
-          <Text style={styles.primaryBtnText}>Enter Customer PIN</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ghostBtn} onPress={onReportIssue}>
-          <Text style={styles.ghostDangerText}>Customer Unreachable / Issue</Text>
-        </TouchableOpacity>
+        <ActionButton title="Enter Customer PIN" onPress={onEnterPin} />
+        <ActionButton
+          title="Customer Unreachable / Issue"
+          variant="ghost"
+          onPress={onReportIssue}
+        />
       </View>
     </SafeAreaView>
   );
@@ -435,8 +441,18 @@ export function DeliveryPinScreen({
   onSuccess,
 }: ActiveDeliveryProps & { onSuccess: () => void }) {
   const [pin, setPin] = useState('');
+  const [podPhoto, setPodPhoto] = useState<PickedImage | null>(null);
   const [loading, setLoading] = useState(false);
   const info = getDeliveryDisplay(delivery);
+
+  const handleCapturePod = async () => {
+    try {
+      const picked = await pickRiderImage('camera');
+      if (picked) setPodPhoto(picked);
+    } catch (e: unknown) {
+      Alert.alert('Camera Error', e instanceof Error ? e.message : 'Unable to open camera');
+    }
+  };
 
   const handleComplete = async () => {
     if (pin.trim().length < 4) {
@@ -445,7 +461,19 @@ export function DeliveryPinScreen({
     }
     setLoading(true);
     try {
-      const res = await riderApi.completeDelivery(token, delivery.id, pin.trim());
+      let podPath: string | undefined;
+      if (podPhoto) {
+        podPath = await uploadImageToSupabase({
+          authToken: token,
+          purpose: 'pod',
+          docType: `pod-${delivery.id}`,
+          uri: podPhoto.uri,
+          contentType: podPhoto.contentType,
+        });
+      }
+      const res = podPath
+        ? await riderApi.completeDelivery(token, delivery.id, pin.trim(), podPath)
+        : await riderApi.completeDelivery(token, delivery.id, pin.trim());
       onUpdated(res.delivery);
       onSuccess();
     } catch (e: unknown) {
@@ -460,8 +488,7 @@ export function DeliveryPinScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Verify Delivery PIN" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>CUSTOMER VERIFICATION</Text>
+        <SurfaceCard label="CUSTOMER VERIFICATION">
           <Text style={styles.placeTitle}>Enter 4-Digit PIN</Text>
           <Text style={styles.mutedText}>
             Ask {info.customerName} for the PIN shown on their Shoply order screen.
@@ -473,19 +500,28 @@ export function DeliveryPinScreen({
             keyboardType="number-pad"
             maxLength={6}
             placeholder="• • • •"
-            placeholderTextColor={THEME.muted}
+            placeholderTextColor={THEME.colors.muted}
           />
-        </View>
+        </SurfaceCard>
+
+        <SurfaceCard label="PROOF OF DELIVERY (OPTIONAL)" active={Boolean(podPhoto)}>
+          <Text style={styles.mutedText}>
+            {podPhoto
+              ? 'Photo captured and ready to upload to Supabase Storage.'
+              : 'Capture a handover photo for delivery verification.'}
+          </Text>
+          <View style={styles.podBtnWrap}>
+            <ActionButton
+              title={podPhoto ? 'Retake Handover Photo' : 'Take Handover Photo'}
+              variant="secondary"
+              onPress={() => void handleCapturePod()}
+            />
+          </View>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleComplete} disabled={loading}>
-          {loading ? (
-            <ActivityIndicator color={THEME.obsidian} />
-          ) : (
-            <Text style={styles.primaryBtnText}>Complete Delivery</Text>
-          )}
-        </TouchableOpacity>
+        <ActionButton title="Complete Delivery" onPress={handleComplete} loading={loading} />
       </View>
     </SafeAreaView>
   );
@@ -501,25 +537,15 @@ export function DeliverySuccessScreen({
 }) {
   const info = getDeliveryDisplay(delivery);
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.centerContainer}>
-        <View style={styles.successCircle}>
-          <Text style={styles.successCheck}>✓</Text>
-        </View>
-        <Text style={styles.successTitle}>Delivery Completed!</Text>
-        <Text style={styles.successSub}>
-          Order #{info.orderNumber} has been handed over to {info.customerName}.
-        </Text>
-        <View style={styles.payoutBanner}>
-          <Text style={styles.payoutLabel}>Earned</Text>
-          <Text style={styles.payoutValue}>{formatNaira(info.payout)}</Text>
-        </View>
-        <TouchableOpacity style={[styles.primaryBtn, styles.fullWidth]} onPress={onDone}>
-          <Text style={styles.primaryBtnText}>Back to Home</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <StateResultView
+      variant="success"
+      icon="checkmark"
+      title="Delivery Completed!"
+      subtitle={`Order #${info.orderNumber} has been handed over to ${info.customerName}.`}
+      extra={<SummaryHero label="Earned" value={formatNaira(info.payout)} />}
+      primaryLabel="Back to Home"
+      onPrimary={onDone}
+    />
   );
 }
 
@@ -562,40 +588,38 @@ export function ReportIssueScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Report Issue" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>SELECT REASON</Text>
+        <SurfaceCard label="SELECT REASON">
           {reasons.map((r) => (
-            <TouchableOpacity
+            <SurfaceCard
               key={r}
-              style={[styles.reasonRow, selectedReason === r && styles.reasonRowActive]}
+              active={selectedReason === r}
               onPress={() => setSelectedReason(r)}
+              style={styles.reasonCard}
             >
               <Text style={styles.reasonText}>{r}</Text>
-            </TouchableOpacity>
+            </SurfaceCard>
           ))}
-        </View>
+        </SurfaceCard>
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>ADDITIONAL NOTES</Text>
+        <SurfaceCard label="ADDITIONAL NOTES">
           <TextInput
             style={styles.textArea}
             value={notes}
             onChangeText={setNotes}
             multiline
             placeholder="Describe what happened..."
-            placeholderTextColor={THEME.muted}
+            placeholderTextColor={THEME.colors.muted}
           />
-        </View>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footerCol}>
-        <TouchableOpacity style={styles.dangerBtn} onPress={handleSubmit} disabled={loading}>
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.dangerBtnText}>Submit Issue Report</Text>
-          )}
-        </TouchableOpacity>
+        <ActionButton
+          title="Submit Issue Report"
+          variant="danger"
+          onPress={handleSubmit}
+          loading={loading}
+        />
       </View>
     </SafeAreaView>
   );
@@ -611,198 +635,100 @@ export function IssueSubmittedScreen({
 }) {
   const info = getDeliveryDisplay(delivery);
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.centerContainer}>
-        <View style={styles.warningCircle}>
-          <Text style={styles.warningIcon}>!</Text>
-        </View>
-        <Text style={styles.successTitle}>Issue Reported</Text>
-        <Text style={styles.successSub}>
-          Support has been notified about Order #{info.orderNumber}. Please wait for dispatch
-          guidance.
-        </Text>
-        <TouchableOpacity style={[styles.primaryBtn, styles.fullWidth]} onPress={onDone}>
-          <Text style={styles.primaryBtnText}>Return to Dashboard</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <StateResultView
+      variant="warning"
+      icon="alert"
+      title="Issue Reported"
+      subtitle={`Support has been notified about Order #${info.orderNumber}. Please wait for dispatch guidance.`}
+      primaryLabel="Return to Dashboard"
+      onPrimary={onDone}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: THEME.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: THEME.card,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: THEME.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 18, fontWeight: '700', color: THEME.obsidian },
-  backBtnPlaceholder: { width: 36 },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: THEME.obsidian },
-  headerRight: { fontSize: 13, fontWeight: '700', color: THEME.muted },
-  scroll: { padding: 16, gap: 12 },
-  payoutBanner: {
-    backgroundColor: THEME.obsidian,
-    borderRadius: 16,
-    padding: 18,
-    alignItems: 'center',
-  },
-  payoutLabel: { color: '#9CA3AF', fontSize: 12, fontWeight: '600' },
-  payoutValue: { color: THEME.lime, fontSize: 28, fontWeight: '900', marginVertical: 4 },
-  payoutSub: { color: '#D1D5DB', fontSize: 12 },
-  card: {
-    backgroundColor: THEME.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  cardActive: { borderColor: THEME.lime, borderWidth: 2 },
-  sectionLabel: { fontSize: 11, fontWeight: '800', color: THEME.muted, marginBottom: 6 },
-  placeTitle: { fontSize: 16, fontWeight: '700', color: THEME.obsidian, marginBottom: 4 },
-  placeAddr: { fontSize: 14, color: '#374151', lineHeight: 20 },
-  phoneText: { fontSize: 13, fontWeight: '600', color: THEME.obsidian, marginTop: 6 },
-  mutedText: { fontSize: 13, color: THEME.muted, lineHeight: 19 },
+  safe: { flex: 1, backgroundColor: THEME.colors.bg },
+  scroll: { padding: THEME.spacing.lg, gap: THEME.spacing.md },
+  centerCard: { alignItems: 'center', paddingVertical: THEME.spacing.xl, gap: 8 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  placeTitle: { fontSize: 16, fontWeight: '700', color: THEME.colors.obsidian, marginBottom: 2 },
+  placeAddr: { fontSize: 14, color: THEME.colors.textSecondary, lineHeight: 20 },
+  phoneText: { fontSize: 13, fontWeight: '600', color: THEME.colors.obsidian, marginTop: 6 },
+  mutedText: { fontSize: 13, color: THEME.colors.muted, lineHeight: 19 },
   mapPlaceholder: {
-    backgroundColor: THEME.obsidian,
-    borderRadius: 18,
+    backgroundColor: THEME.colors.obsidian,
+    borderRadius: THEME.radius.lg,
     padding: 24,
     minHeight: 190,
     justifyContent: 'center',
     alignItems: 'center',
   },
   mapBadge: {
-    backgroundColor: THEME.lime,
-    color: THEME.obsidian,
+    backgroundColor: THEME.colors.lime,
+    color: THEME.colors.obsidian,
     fontSize: 11,
     fontWeight: '800',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: THEME.radius.pill,
     marginBottom: 12,
   },
   mapTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  mapSub: { color: '#D1D5DB', fontSize: 13, textAlign: 'center', marginTop: 4 },
-  statusHero: {
-    backgroundColor: THEME.card,
-    borderRadius: 18,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: THEME.border,
+  mapSub: { color: THEME.colors.lightText, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  statusHeroTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: THEME.colors.obsidian,
+    textAlign: 'center',
   },
-  statusHeroIcon: { fontSize: 36, marginBottom: 10 },
-  statusHeroTitle: { fontSize: 18, fontWeight: '800', color: THEME.obsidian, textAlign: 'center' },
-  statusHeroSub: { fontSize: 13, color: THEME.muted, textAlign: 'center', marginTop: 6 },
-  checkItem: { fontSize: 14, color: THEME.obsidian, marginVertical: 3 },
+  statusHeroSub: {
+    fontSize: 13,
+    color: THEME.colors.muted,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  checkItem: { fontSize: 14, color: THEME.colors.obsidian, marginVertical: 3 },
   pinInput: {
     marginTop: 14,
-    backgroundColor: THEME.bg,
-    borderRadius: 12,
+    backgroundColor: THEME.colors.bg,
+    borderRadius: THEME.radius.md,
     paddingVertical: 14,
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: 10,
     textAlign: 'center',
-    color: THEME.obsidian,
+    color: THEME.colors.obsidian,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.colors.border,
   },
-  reasonRow: {
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    marginTop: 8,
-  },
-  reasonRowActive: { borderColor: THEME.obsidian, backgroundColor: '#EEF6DF' },
-  reasonText: { fontSize: 14, fontWeight: '600', color: THEME.obsidian },
+  reasonCard: { marginTop: 8, padding: 12, borderRadius: THEME.radius.sm },
+  reasonText: { fontSize: 14, fontWeight: '600', color: THEME.colors.obsidian },
   textArea: {
-    backgroundColor: THEME.bg,
-    borderRadius: 12,
+    backgroundColor: THEME.colors.bg,
+    borderRadius: THEME.radius.md,
     padding: 12,
     minHeight: 90,
     textAlignVertical: 'top',
-    color: THEME.obsidian,
+    color: THEME.colors.obsidian,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.colors.border,
   },
   footerRow: {
     flexDirection: 'row',
     gap: 10,
-    padding: 16,
-    backgroundColor: THEME.card,
+    padding: THEME.spacing.lg,
+    backgroundColor: THEME.colors.card,
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.colors.border,
   },
   footerCol: {
     gap: 8,
-    padding: 16,
-    backgroundColor: THEME.card,
+    padding: THEME.spacing.lg,
+    backgroundColor: THEME.colors.card,
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.colors.border,
   },
   flex1: { flex: 1 },
   flex2: { flex: 2 },
-  primaryBtn: {
-    backgroundColor: THEME.lime,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: THEME.obsidian, fontSize: 15, fontWeight: '800' },
-  secondaryBtn: {
-    backgroundColor: THEME.bg,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  secondaryBtnText: { color: THEME.obsidian, fontSize: 15, fontWeight: '700' },
-  dangerBtn: {
-    backgroundColor: THEME.danger,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  dangerBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  ghostBtn: { paddingVertical: 10, alignItems: 'center' },
-  ghostDangerText: { color: THEME.danger, fontSize: 14, fontWeight: '700' },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 },
-  successCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: THEME.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successCheck: { fontSize: 34, fontWeight: '900', color: THEME.obsidian },
-  warningCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#FEF3C7',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  warningIcon: { fontSize: 34, fontWeight: '900', color: THEME.warning },
-  successTitle: { fontSize: 22, fontWeight: '900', color: THEME.obsidian },
-  successSub: { fontSize: 14, color: THEME.muted, textAlign: 'center', lineHeight: 20 },
-  fullWidth: { width: '100%' },
+  podBtnWrap: { marginTop: 12 },
 });

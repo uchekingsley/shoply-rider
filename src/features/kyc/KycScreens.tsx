@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,7 +10,15 @@ import {
   View,
 } from 'react-native';
 import { riderApi } from '../../services/api';
+import {
+  pickRiderImage,
+  uploadKycDocumentsMap,
+  type KycImageMap,
+  type PickedImage,
+} from '../../services/mediaUpload';
 import type { RiderProfile, RiderUser } from '../../types/rider';
+
+export type KycDocumentsDraft = KycImageMap;
 
 export interface KycDraft {
   firstName: string;
@@ -22,6 +31,7 @@ export interface KycDraft {
   vehicleType: 'motorcycle' | 'bicycle' | 'van';
   plateNumber: string;
   vehicleModel: string;
+  documents?: KycDocumentsDraft;
 }
 
 export function RegisterScreen({
@@ -129,17 +139,59 @@ export function VehicleInfoScreen({
   );
 }
 
-export function DocumentVerifyScreen({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
-  const [docs, setDocs] = useState({ license: true, nin: true, selfie: true });
+export function DocumentVerifyScreen({
+  draft,
+  onChange,
+  onBack,
+  onNext,
+}: {
+  draft?: KycDraft;
+  onChange?: (patch: Partial<KycDraft>) => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const [localDocs, setLocalDocs] = useState<KycDocumentsDraft>(draft?.documents || {});
+  const docs = draft?.documents ?? localDocs;
+
+  const docItems: Array<{
+    key: keyof KycDocumentsDraft;
+    label: string;
+    source: 'camera' | 'library';
+  }> = [
+    { key: 'license', label: "Rider's License", source: 'library' },
+    { key: 'nin', label: 'National ID (NIN)', source: 'library' },
+    { key: 'insurance', label: 'Vehicle Insurance', source: 'library' },
+    { key: 'selfie', label: 'Selfie Verification', source: 'camera' },
+  ];
+
+  const handlePick = async (key: keyof KycDocumentsDraft, source: 'camera' | 'library') => {
+    try {
+      const picked = await pickRiderImage(source);
+      if (!picked) return;
+      const nextDocs = { ...docs, [key]: picked };
+      setLocalDocs(nextDocs);
+      onChange?.({ documents: nextDocs });
+    } catch (err) {
+      Alert.alert('Upload', err instanceof Error ? err.message : 'Unable to select image.');
+    }
+  };
+
   return (
     <View style={styles.root}>
       <View style={styles.content}>
         <Pressable onPress={onBack}><Text style={styles.back}>← Back</Text></Pressable>
         <Text style={styles.title}>Document Verification</Text>
-        {(['license', 'nin', 'selfie'] as const).map((k) => (
-          <Pressable key={k} onPress={() => setDocs((p) => ({ ...p, [k]: !p[k] }))} style={styles.card}>
-            <Text style={styles.cardTitle}>{k === 'license' ? "Rider's License" : k === 'nin' ? 'National ID (NIN)' : 'Selfie Verification'}</Text>
-            <Text style={styles.pill}>{docs[k] ? 'Uploaded ✓' : 'Tap to Upload'}</Text>
+        <Text style={styles.sub}>Photos are uploaded securely to Supabase Storage during submission.</Text>
+        {docItems.map((item) => (
+          <Pressable
+            key={item.key}
+            onPress={() => void handlePick(item.key, item.source)}
+            style={styles.card}
+          >
+            <Text style={styles.cardTitle}>{item.label}</Text>
+            <Text style={styles.pill}>
+              {docs[item.key] ? 'Selected ✓' : item.source === 'camera' ? 'Take Selfie' : 'Select Photo'}
+            </Text>
           </Pressable>
         ))}
         <Pressable onPress={onNext} style={styles.btn}><Text style={styles.btnText}>Review Application →</Text></Pressable>
@@ -173,7 +225,16 @@ export function ReviewApplicationScreen({
         vehicleType: draft.vehicleType,
         plateNumber: draft.plateNumber.trim() || undefined,
       });
-      onSubmitted(res.accessToken, res.user, res.riderProfile);
+
+      let finalProfile = res.riderProfile;
+      const kycPayload = await uploadKycDocumentsMap(res.accessToken, draft.documents || {});
+
+      if (Object.keys(kycPayload).length > 0) {
+        const kycRes = await riderApi.submitKyc(res.accessToken, kycPayload);
+        finalProfile = kycRes.riderProfile;
+      }
+
+      onSubmitted(res.accessToken, res.user, finalProfile);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submission failed.');
     } finally {
@@ -214,18 +275,49 @@ export function ApplicationSubmittedScreen({ onCheckStatus }: { onCheckStatus: (
   );
 }
 
-export function VerificationPendingScreen({ onContinue }: { onContinue: () => void }) {
+export function VerificationPendingScreen({
+  profile,
+  onReupload,
+  onContinue,
+}: {
+  profile?: RiderProfile | null;
+  onReupload?: () => void;
+  onContinue: () => void;
+}) {
+  const isRejected = profile?.verificationStatus === 'rejected';
   return (
     <View style={styles.root}>
       <View style={styles.content}>
         <View style={[styles.card, { backgroundColor: '#141414' }]}>
-          <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>Verification Pending</Text>
-        </View>
-        <View style={[styles.card, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-          <Text style={{ color: '#92400E', fontSize: 13, fontWeight: '600' }}>
-            Your rider profile is under admin review. You can enter the app and go online once approved.
+          <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>
+            {isRejected ? 'Verification Rejected' : 'Verification Pending'}
           </Text>
         </View>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: isRejected ? '#FEE2E2' : '#FEF3C7',
+              borderColor: isRejected ? '#FCA5A5' : '#FDE68A',
+            },
+          ]}
+        >
+          <Text style={{ color: isRejected ? '#991B1B' : '#92400E', fontSize: 13, fontWeight: '600' }}>
+            {isRejected && profile?.rejectionReason
+              ? `Reason: ${profile.rejectionReason}`
+              : 'Your rider profile is under admin review. You can enter the app and go online once approved.'}
+          </Text>
+        </View>
+        {onReupload ? (
+          <Pressable
+            onPress={onReupload}
+            style={[styles.btn, { backgroundColor: '#141414' }]}
+          >
+            <Text style={[styles.btnText, { color: '#94C83D' }]}>
+              {isRejected ? 'Re-upload KYC Documents' : 'Update KYC Documents'}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={onContinue} style={styles.btn}><Text style={styles.btnText}>Continue to Rider App</Text></Pressable>
       </View>
     </View>

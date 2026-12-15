@@ -1,6 +1,9 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatNaira } from '../../services/api';
+import { DEFAULT_LAGOS_HUB } from '../../services/mapbox';
+import { DeliveryMapView } from '../../shared/components';
+import { useRiderStore } from '../../store/useRiderStore';
 import type { DeliveryAssignment, RiderProfile, RiderUser } from '../../types/rider';
 
 interface HomeScreenProps {
@@ -21,6 +24,7 @@ export function HomeScreen({
   onOpenDeliveries,
 }: HomeScreenProps) {
   const isApproved = profile?.verificationStatus === 'approved';
+  const riderCoords = useRiderStore((s) => s.riderCoords);
   const completedCount = deliveries.filter((d) => d.status === 'delivered').length;
   const activeDelivery = deliveries.find(
     (d) => d.status !== 'delivered' && d.status !== 'rejected'
@@ -81,6 +85,16 @@ export function HomeScreen({
           <Text style={styles.kpiValue}>{completedCount}</Text>
         </View>
       </View>
+
+      {profile?.isOnline && (
+        <DeliveryMapView
+          badgeText="LIVE RIDER RADAR"
+          title="You are visible to dispatch"
+          subtitle="Live GPS active inside Shoply Rider"
+          origin={riderCoords ? [riderCoords.lng, riderCoords.lat] : DEFAULT_LAGOS_HUB}
+          height={190}
+        />
+      )}
 
       {activeDelivery ? (
         <Pressable

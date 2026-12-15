@@ -6,49 +6,44 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { formatNaira } from '../../services/api';
-
-const THEME = {
-  obsidian: '#141414',
-  lime: '#94C83D',
-  bg: '#F4F5F2',
-  card: '#FFFFFF',
-  border: '#E5E7EB',
-  muted: '#6B7280',
-  success: '#16A34A',
-  danger: '#DC2626',
-};
+import {
+  ActionButton,
+  FormField,
+  HeaderBar,
+  StateResultView,
+  SummaryHero,
+  SurfaceCard,
+} from '../../shared/components';
+import { THEME } from '../../shared/theme';
 
 export interface RiderTransaction {
   id: string;
   title: string;
   date: string;
   amount: number;
-  type: 'earning' | 'withdrawal';
-  status: 'Completed' | 'Processing';
+  type: 'earning' | 'withdrawal' | 'refund';
+  status: 'Completed' | 'Processing' | 'Failed';
   reference: string;
 }
 
 export interface BankAccount {
   id: string;
+  bankCode?: string;
   bankName: string;
   accountNumber: string;
   accountName: string;
   isDefault?: boolean;
 }
 
-function HeaderBar({ title, onBack }: { title: string; onBack: () => void }) {
+function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.header}>
-      <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-        <Text style={styles.backBtnText}>←</Text>
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.backBtnPlaceholder} />
+    <View style={styles.detailRow}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailVal}>{value}</Text>
     </View>
   );
 }
@@ -84,22 +79,28 @@ export function TransactionHistoryScreen({
         ))}
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {filtered.map((tx) => (
-          <TouchableOpacity
-            key={tx.id}
-            style={styles.txRow}
-            onPress={() => onSelectTransaction(tx)}
-          >
-            <View>
-              <Text style={styles.txTitle}>{tx.title}</Text>
-              <Text style={styles.txDate}>{tx.date} • {tx.status}</Text>
-            </View>
-            <Text style={[styles.txAmount, tx.type === 'withdrawal' && styles.txAmountOut]}>
-              {tx.type === 'withdrawal' ? '-' : '+'}
-              {formatNaira(tx.amount)}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {filtered.length === 0 ? (
+          <SurfaceCard>
+            <Text style={styles.txDate}>No transactions yet.</Text>
+          </SurfaceCard>
+        ) : (
+          filtered.map((tx) => (
+            <SurfaceCard key={tx.id} onPress={() => onSelectTransaction(tx)}>
+              <View style={styles.txRowInner}>
+                <View>
+                  <Text style={styles.txTitle}>{tx.title}</Text>
+                  <Text style={styles.txDate}>
+                    {tx.date} • {tx.status}
+                  </Text>
+                </View>
+                <Text style={[styles.txAmount, tx.type === 'withdrawal' && styles.txAmountOut]}>
+                  {tx.type === 'withdrawal' ? '-' : '+'}
+                  {formatNaira(tx.amount)}
+                </Text>
+              </View>
+            </SurfaceCard>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -118,29 +119,16 @@ export function TransactionDetailsScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Transaction Details" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>{transaction.type.toUpperCase()}</Text>
-          <Text style={styles.heroAmount}>
-            {transaction.type === 'withdrawal' ? '-' : '+'}
-            {formatNaira(transaction.amount)}
-          </Text>
-          <Text style={styles.heroStatus}>{transaction.status}</Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Description</Text>
-            <Text style={styles.detailVal}>{transaction.title}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Date</Text>
-            <Text style={styles.detailVal}>{transaction.date}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Reference</Text>
-            <Text style={styles.detailVal}>{transaction.reference}</Text>
-          </View>
-        </View>
+        <SummaryHero
+          label={transaction.type}
+          value={`${transaction.type === 'withdrawal' ? '-' : '+'}${formatNaira(transaction.amount)}`}
+          subtitle={transaction.status}
+        />
+        <SurfaceCard>
+          <DetailRow label="Description" value={transaction.title} />
+          <DetailRow label="Date" value={transaction.date} />
+          <DetailRow label="Reference" value={transaction.reference} />
+        </SurfaceCard>
       </ScrollView>
     </SafeAreaView>
   );
@@ -184,25 +172,19 @@ export function WithdrawalScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Withdraw Funds" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>AVAILABLE BALANCE</Text>
-          <Text style={styles.heroAmount}>{formatNaira(availableBalance)}</Text>
-        </View>
+        <SummaryHero label="Available Balance" value={formatNaira(availableBalance)} />
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>AMOUNT TO WITHDRAW (₦)</Text>
-          <TextInput
-            style={styles.input}
+        <SurfaceCard>
+          <FormField
+            label="Amount to Withdraw (₦)"
             value={amountText}
             onChangeText={setAmountText}
             keyboardType="number-pad"
             placeholder="e.g. 5000"
-            placeholderTextColor={THEME.muted}
           />
-        </View>
+        </SurfaceCard>
 
-        <TouchableOpacity style={styles.card} onPress={onSelectBank}>
-          <Text style={styles.sectionLabel}>DESTINATION BANK</Text>
+        <SurfaceCard label="DESTINATION BANK" onPress={onSelectBank}>
           <Text style={styles.txTitle}>
             {selectedBank ? selectedBank.bankName : 'Select Bank Account'}
           </Text>
@@ -211,13 +193,11 @@ export function WithdrawalScreen({
               ? `${selectedBank.accountNumber} • ${selectedBank.accountName}`
               : 'Tap to choose or add a bank account'}
           </Text>
-        </TouchableOpacity>
+        </SurfaceCard>
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleNext}>
-          <Text style={styles.primaryBtnText}>Continue</Text>
-        </TouchableOpacity>
+        <ActionButton title="Continue" onPress={handleNext} />
       </View>
     </SafeAreaView>
   );
@@ -242,23 +222,23 @@ export function BankAccountsScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Bank Accounts" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        {accounts.map((acc) => (
-          <TouchableOpacity
-            key={acc.id}
-            style={[styles.card, selectedId === acc.id && styles.cardActive]}
-            onPress={() => onSelect(acc)}
-          >
-            <Text style={styles.txTitle}>{acc.bankName}</Text>
-            <Text style={styles.txDate}>
-              {acc.accountNumber} • {acc.accountName}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {accounts.length === 0 ? (
+          <SurfaceCard>
+            <Text style={styles.txDate}>No bank accounts saved yet.</Text>
+          </SurfaceCard>
+        ) : (
+          accounts.map((acc) => (
+            <SurfaceCard key={acc.id} active={selectedId === acc.id} onPress={() => onSelect(acc)}>
+              <Text style={styles.txTitle}>{acc.bankName}</Text>
+              <Text style={styles.txDate}>
+                {acc.accountNumber} • {acc.accountName}
+              </Text>
+            </SurfaceCard>
+          ))
+        )}
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={onAddNew}>
-          <Text style={styles.primaryBtnText}>+ Add Bank Account</Text>
-        </TouchableOpacity>
+        <ActionButton title="+ Add Bank Account" onPress={onAddNew} />
       </View>
     </SafeAreaView>
   );
@@ -266,23 +246,32 @@ export function BankAccountsScreen({
 
 // 5. AddBankAccountScreen
 export function AddBankAccountScreen({
+  banks,
+  loading = false,
   onBack,
   onSave,
 }: {
+  banks?: { name: string; code: string }[];
+  loading?: boolean;
   onBack: () => void;
-  onSave: (acc: BankAccount) => void;
+  onSave: (acc: BankAccount) => void | Promise<void>;
 }) {
-  const [bankName, setBankName] = useState('');
+  const [bankCode, setBankCode] = useState(banks?.[0]?.code || '058');
+  const [bankName, setBankName] = useState(banks?.[0]?.name || '');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
 
   const handleSave = () => {
     if (!bankName.trim() || accountNumber.trim().length < 10 || !accountName.trim()) {
-      Alert.alert('Incomplete Details', 'Please enter bank name, 10-digit account number, and name.');
+      Alert.alert(
+        'Incomplete Details',
+        'Please enter bank name, 10-digit account number, and name.'
+      );
       return;
     }
-    onSave({
+    void onSave({
       id: `bank-${Date.now()}`,
+      bankCode: bankCode.trim() || '058',
       bankName: bankName.trim(),
       accountNumber: accountNumber.trim(),
       accountName: accountName.trim(),
@@ -294,39 +283,59 @@ export function AddBankAccountScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Add Bank Account" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>BANK NAME</Text>
-          <TextInput
-            style={styles.input}
+        {banks && banks.length > 0 ? (
+          <SurfaceCard label="POPULAR NIGERIAN BANKS">
+            <View style={styles.bankChipWrap}>
+              {banks.slice(0, 6).map((b) => (
+                <TouchableOpacity
+                  key={b.code}
+                  style={[
+                    styles.filterPill,
+                    bankCode === b.code && styles.filterPillActive,
+                  ]}
+                  onPress={() => {
+                    setBankCode(b.code);
+                    setBankName(b.name);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      bankCode === b.code && styles.filterTextActive,
+                    ]}
+                  >
+                    {b.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </SurfaceCard>
+        ) : null}
+        <SurfaceCard style={styles.formGap}>
+          <FormField
+            label="Bank Name"
             value={bankName}
             onChangeText={setBankName}
             placeholder="e.g. GTBank, Access Bank"
-            placeholderTextColor={THEME.muted}
           />
-          <Text style={[styles.sectionLabel, styles.mt12]}>ACCOUNT NUMBER</Text>
-          <TextInput
-            style={styles.input}
+          <FormField
+            label="Account Number"
             value={accountNumber}
             onChangeText={setAccountNumber}
             keyboardType="number-pad"
             maxLength={10}
             placeholder="0123456789"
-            placeholderTextColor={THEME.muted}
           />
-          <Text style={[styles.sectionLabel, styles.mt12]}>ACCOUNT NAME</Text>
-          <TextInput
-            style={styles.input}
+          <FormField
+            label="Account Name"
             value={accountName}
             onChangeText={setAccountName}
             placeholder="Full account name"
-            placeholderTextColor={THEME.muted}
           />
-        </View>
+        </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleSave}>
-          <Text style={styles.primaryBtnText}>Save Bank Account</Text>
-        </TouchableOpacity>
+        <ActionButton title="Save Bank Account" onPress={handleSave} loading={loading} />
       </View>
     </SafeAreaView>
   );
@@ -336,11 +345,13 @@ export function AddBankAccountScreen({
 export function WithdrawalConfirmScreen({
   amount,
   bank,
+  loading = false,
   onBack,
   onConfirm,
 }: {
   amount: number;
   bank: BankAccount;
+  loading?: boolean;
   onBack: () => void;
   onConfirm: () => void;
 }) {
@@ -349,33 +360,16 @@ export function WithdrawalConfirmScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Confirm Withdrawal" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>YOU ARE WITHDRAWING</Text>
-          <Text style={styles.heroAmount}>{formatNaira(amount)}</Text>
-        </View>
-        <View style={styles.card}>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Bank</Text>
-            <Text style={styles.detailVal}>{bank.bankName}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Account Number</Text>
-            <Text style={styles.detailVal}>{bank.accountNumber}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Account Name</Text>
-            <Text style={styles.detailVal}>{bank.accountName}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Transfer Fee</Text>
-            <Text style={styles.detailVal}>₦0.00</Text>
-          </View>
-        </View>
+        <SummaryHero label="You Are Withdrawing" value={formatNaira(amount)} />
+        <SurfaceCard>
+          <DetailRow label="Bank" value={bank.bankName} />
+          <DetailRow label="Account Number" value={bank.accountNumber} />
+          <DetailRow label="Account Name" value={bank.accountName} />
+          <DetailRow label="Transfer Fee" value="₦0.00" />
+        </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={onConfirm}>
-          <Text style={styles.primaryBtnText}>Confirm & Withdraw</Text>
-        </TouchableOpacity>
+        <ActionButton title="Confirm & Withdraw" onPress={onConfirm} loading={loading} />
       </View>
     </SafeAreaView>
   );
@@ -394,138 +388,60 @@ export function WithdrawalDetailsScreen({
   onDone: () => void;
 }) {
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.centerContainer}>
-        <View style={styles.successCircle}>
-          <Text style={styles.successCheck}>✓</Text>
-        </View>
-        <Text style={styles.successTitle}>Withdrawal Initiated</Text>
-        <Text style={styles.successSub}>
-          {formatNaira(amount)} is on its way to {bank.bankName} ({bank.accountNumber}).
-        </Text>
-        <Text style={styles.txDate}>Ref: {reference}</Text>
-        <TouchableOpacity style={[styles.primaryBtn, styles.fullWidth]} onPress={onDone}>
-          <Text style={styles.primaryBtnText}>Back to Earnings</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <StateResultView
+      variant="success"
+      icon="checkmark"
+      title="Withdrawal Initiated"
+      subtitle={`${formatNaira(amount)} is on its way to ${bank.bankName} (${bank.accountNumber}).\nRef: ${reference}`}
+      primaryLabel="Back to Earnings"
+      onPrimary={onDone}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: THEME.bg },
-  header: {
+  safe: { flex: 1, backgroundColor: THEME.colors.bg },
+  filterRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: THEME.card,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
+    gap: 8,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.md,
   },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: THEME.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 18, fontWeight: '700', color: THEME.obsidian },
-  backBtnPlaceholder: { width: 36 },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: THEME.obsidian },
-  filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   filterPill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: THEME.card,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.card,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.colors.border,
   },
-  filterPillActive: { backgroundColor: THEME.obsidian, borderColor: THEME.obsidian },
-  filterText: { fontSize: 13, fontWeight: '600', color: THEME.muted },
-  filterTextActive: { color: THEME.lime },
-  scroll: { padding: 16, gap: 12 },
-  txRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: THEME.card,
-    padding: 15,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: THEME.border,
+  filterPillActive: {
+    backgroundColor: THEME.colors.obsidian,
+    borderColor: THEME.colors.obsidian,
   },
-  txTitle: { fontSize: 15, fontWeight: '700', color: THEME.obsidian },
-  txDate: { fontSize: 12, color: THEME.muted, marginTop: 3 },
-  txAmount: { fontSize: 15, fontWeight: '800', color: THEME.success },
-  txAmountOut: { color: THEME.danger },
-  heroCard: {
-    backgroundColor: THEME.obsidian,
-    borderRadius: 18,
-    padding: 20,
-    alignItems: 'center',
-  },
-  heroLabel: { color: '#9CA3AF', fontSize: 11, fontWeight: '700' },
-  heroAmount: { color: THEME.lime, fontSize: 30, fontWeight: '900', marginVertical: 6 },
-  heroStatus: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  card: {
-    backgroundColor: THEME.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  cardActive: { borderColor: THEME.lime, borderWidth: 2 },
-  sectionLabel: { fontSize: 11, fontWeight: '800', color: THEME.muted, marginBottom: 6 },
-  mt12: { marginTop: 12 },
-  input: {
-    backgroundColor: THEME.bg,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: THEME.obsidian,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
+  filterText: { fontSize: 13, fontWeight: '600', color: THEME.colors.muted },
+  filterTextActive: { color: THEME.colors.lime },
+  scroll: { padding: THEME.spacing.lg, gap: THEME.spacing.md },
+  txRowInner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  txTitle: { fontSize: 15, fontWeight: '700', color: THEME.colors.obsidian },
+  txDate: { fontSize: 12, color: THEME.colors.muted, marginTop: 3 },
+  txAmount: { fontSize: 15, fontWeight: '800', color: THEME.colors.success },
+  txAmountOut: { color: THEME.colors.danger },
+  bankChipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  formGap: { gap: THEME.spacing.md },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: THEME.bg,
+    borderBottomColor: THEME.colors.bg,
   },
-  detailLabel: { fontSize: 13, color: THEME.muted },
-  detailVal: { fontSize: 14, fontWeight: '700', color: THEME.obsidian },
+  detailLabel: { fontSize: 13, color: THEME.colors.muted },
+  detailVal: { fontSize: 14, fontWeight: '700', color: THEME.colors.obsidian },
   footer: {
-    padding: 16,
-    backgroundColor: THEME.card,
+    padding: THEME.spacing.lg,
+    backgroundColor: THEME.colors.card,
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.colors.border,
   },
-  primaryBtn: {
-    backgroundColor: THEME.lime,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: THEME.obsidian, fontSize: 15, fontWeight: '800' },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 },
-  successCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: THEME.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successCheck: { fontSize: 34, fontWeight: '900', color: THEME.obsidian },
-  successTitle: { fontSize: 22, fontWeight: '900', color: THEME.obsidian },
-  successSub: { fontSize: 14, color: THEME.muted, textAlign: 'center', lineHeight: 20 },
-  fullWidth: { width: '100%' },
 });
-

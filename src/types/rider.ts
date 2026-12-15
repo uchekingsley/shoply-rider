@@ -26,11 +26,60 @@ export interface RiderProfile {
   vehicleType: string;
   plateNumber?: string | null;
   verificationStatus: VerificationStatus;
+  rejectionReason?: string | null;
+  idDocumentPath?: string | null;
+  driversLicensePath?: string | null;
+  vehicleInsurancePath?: string | null;
+  selfiePath?: string | null;
+  kycSubmittedAt?: string | null;
   isOnline: boolean;
   currentLat?: number | null;
   currentLng?: number | null;
   lastLocationAt?: string | null;
   totalEarnings: number;
+  walletBalance?: number;
+  createdAt: string;
+}
+
+export interface WalletTransactionRecord {
+  id: string;
+  riderId: string;
+  type: 'earning' | 'bonus' | 'deduction' | 'withdrawal' | 'refund';
+  amount: number;
+  balanceAfter: number;
+  title: string;
+  reference: string;
+  deliveryId?: string | null;
+  status: 'completed' | 'processing' | 'failed';
+  createdAt: string;
+}
+
+export interface BankOption {
+  name: string;
+  code: string;
+}
+
+export interface RiderBankRecord {
+  id: string;
+  riderId: string;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface RiderPayoutRecord {
+  id: string;
+  riderId: string;
+  bankAccountId?: string | null;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  amount: number;
+  fee: number;
+  status: 'processing' | 'success' | 'failed' | 'reversed';
+  reference: string;
   createdAt: string;
 }
 
@@ -70,6 +119,7 @@ export interface DeliveryAssignment {
   status: DeliveryStatus;
   riderFee: number;
   issueNote?: string | null;
+  podPhotoPath?: string | null;
   assignedAt: string;
   acceptedAt?: string | null;
   deliveredAt?: string | null;

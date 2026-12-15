@@ -7,94 +7,204 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { RiderProfile, RiderUser } from '../../types/rider';
+import { riderApi } from '../../services/api';
+import {
+  ActionButton,
+  FormField,
+  HeaderBar,
+  StateResultView,
+  StatusBadge,
+  SurfaceCard,
+} from '../../shared/components';
+import { THEME } from '../../shared/theme';
+import type { RiderProfile, RiderUser } from '../../types/rider';
 
-const THEME = {
-  obsidian: '#141414',
-  lime: '#94C83D',
-  bg: '#F4F5F2',
-  card: '#FFFFFF',
-  border: '#E5E7EB',
-  muted: '#6B7280',
-  danger: '#DC2626',
-  warning: '#D97706',
-  success: '#16A34A',
-};
-
-function HeaderBar({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-        <Text style={styles.backBtnText}>←</Text>
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.backBtnPlaceholder} />
-    </View>
-  );
-}
-
-// 1. PersonalProfileScreen
+// 1. PersonalProfileScreen (View + Edit)
 export function PersonalProfileScreen({
+  token,
   user,
   rider,
+  onSaved,
   onBack,
 }: {
+  token?: string;
   user: RiderUser | null;
   rider: RiderProfile | null;
+  onSaved?: () => void;
   onBack: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [fullName, setFullName] = useState(rider?.fullName || user?.fullName || '');
+  const [email, setEmail] = useState(rider?.email || user?.email || '');
+  const [phoneNumber, setPhoneNumber] = useState(rider?.phoneNumber || user?.phoneNumber || '');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!token) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      const parts = fullName.trim().split(/\s+/);
+      await riderApi.updatePersonalProfile(token, {
+        firstName: parts[0] || '',
+        lastName: parts.slice(1).join(' ') || '',
+        email: email.trim() || undefined,
+        phoneNumber: phoneNumber.trim() || undefined,
+      });
+      onSaved?.();
+      setEditing(false);
+      Alert.alert('Saved', 'Personal details updated.');
+    } catch (e: unknown) {
+      Alert.alert('Update Failed', e instanceof Error ? e.message : 'Unable to save profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
-      <HeaderBar title="Personal Information" onBack={onBack} />
+      <HeaderBar
+        title="Personal Information"
+        onBack={onBack}
+        rightElement={
+          token ? (
+            <TouchableOpacity onPress={() => setEditing((v) => !v)}>
+              <Text style={styles.editLink}>{editing ? 'Cancel' : 'Edit'}</Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.label}>Full Name</Text>
-            <Text style={styles.val}>{rider?.fullName || user?.fullName || 'Rider'}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Email</Text>
-            <Text style={styles.val}>{rider?.email || user?.email || 'Not set'}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Phone Number</Text>
-            <Text style={styles.val}>{rider?.phoneNumber || user?.phoneNumber || 'Not set'}</Text>
-          </View>
-        </View>
+        <SurfaceCard style={styles.formGap}>
+          <FormField
+            label="Full Name"
+            value={fullName}
+            onChangeText={setFullName}
+            editable={editing}
+          />
+          <FormField
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            editable={editing}
+          />
+          <FormField
+            label="Phone Number"
+            value={phoneNumber}
+            onChangeText={setPhoneNumber}
+            keyboardType="phone-pad"
+            editable={editing}
+          />
+        </SurfaceCard>
       </ScrollView>
+      {editing && (
+        <View style={styles.footer}>
+          <ActionButton
+            title="Save Personal Details"
+            onPress={() => void handleSave()}
+            loading={saving}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-// 2. VehicleProfileScreen
+// 2. VehicleProfileScreen (View + Edit)
 export function VehicleProfileScreen({
+  token,
   rider,
+  onSaved,
   onBack,
 }: {
+  token?: string;
   rider: RiderProfile | null;
+  onSaved?: () => void;
   onBack: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [vehicleType, setVehicleType] = useState(rider?.vehicleType || 'motorcycle');
+  const [plateNumber, setPlateNumber] = useState(rider?.plateNumber || '');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!token) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      await riderApi.updateVehicle(token, {
+        vehicleType,
+        plateNumber: plateNumber.trim().toUpperCase(),
+      });
+      onSaved?.();
+      setEditing(false);
+      Alert.alert('Saved', 'Vehicle details updated.');
+    } catch (e: unknown) {
+      Alert.alert('Update Failed', e instanceof Error ? e.message : 'Unable to save vehicle');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
-      <HeaderBar title="Vehicle Details" onBack={onBack} />
+      <HeaderBar
+        title="Vehicle Details"
+        onBack={onBack}
+        rightElement={
+          token ? (
+            <TouchableOpacity onPress={() => setEditing((v) => !v)}>
+              <Text style={styles.editLink}>{editing ? 'Cancel' : 'Edit'}</Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.label}>Vehicle Type</Text>
-            <Text style={styles.val}>{rider?.vehicleType || 'Motorcycle'}</Text>
+        <SurfaceCard style={styles.formGap}>
+          <Text style={styles.label}>VEHICLE TYPE</Text>
+          <View style={styles.chipRow}>
+            {(['motorcycle', 'bicycle', 'car', 'van'] as const).map((t) => (
+              <TouchableOpacity
+                key={t}
+                disabled={!editing}
+                onPress={() => setVehicleType(t)}
+                style={[styles.chip, vehicleType === t && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, vehicleType === t && styles.chipTextActive]}>
+                  {t}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Plate Number</Text>
-            <Text style={styles.val}>{rider?.plateNumber || 'Not provided'}</Text>
-          </View>
-        </View>
+          <FormField
+            label="Plate Number"
+            value={plateNumber}
+            onChangeText={setPlateNumber}
+            autoCapitalize="characters"
+            editable={editing}
+            placeholder="LAG-402-XY"
+          />
+        </SurfaceCard>
       </ScrollView>
+      {editing && (
+        <View style={styles.footer}>
+          <ActionButton
+            title="Save Vehicle Details"
+            onPress={() => void handleSave()}
+            loading={saving}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -102,15 +212,19 @@ export function VehicleProfileScreen({
 // 3. DocumentsProfileScreen
 export function DocumentsProfileScreen({
   rider,
+  onReupload,
   onBack,
 }: {
   rider: RiderProfile | null;
+  onReupload?: () => void;
   onBack: () => void;
 }) {
+  const isApproved = rider?.verificationStatus === 'approved';
   const docs = [
-    { name: 'National ID / NIN', status: 'Verified' },
-    { name: 'Driver’s License', status: rider?.verificationStatus === 'approved' ? 'Verified' : 'Pending' },
-    { name: 'Vehicle Insurance', status: rider?.verificationStatus === 'approved' ? 'Verified' : 'Pending' },
+    { name: 'National ID / NIN', path: rider?.idDocumentPath },
+    { name: 'Driver’s License', path: rider?.driversLicensePath },
+    { name: 'Vehicle Insurance', path: rider?.vehicleInsurancePath },
+    { name: 'Selfie Verification', path: rider?.selfiePath },
   ];
 
   return (
@@ -119,12 +233,19 @@ export function DocumentsProfileScreen({
       <HeaderBar title="KYC Documents" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {docs.map((d) => (
-          <View key={d.name} style={styles.card}>
-            <Text style={styles.val}>{d.name}</Text>
-            <Text style={styles.statusTag}>{d.status}</Text>
-          </View>
+          <SurfaceCard key={d.name}>
+            <View style={styles.switchRow}>
+              <Text style={styles.val}>{d.name}</Text>
+              <StatusBadge status={isApproved ? 'approved' : d.path ? 'pending' : 'rejected'} />
+            </View>
+          </SurfaceCard>
         ))}
       </ScrollView>
+      {onReupload ? (
+        <View style={styles.footer}>
+          <ActionButton title="Upload / Update KYC Documents" onPress={onReupload} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -143,17 +264,18 @@ export function AccountStatusScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Account Status" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>VERIFICATION STATUS</Text>
-          <Text style={styles.heroTitle}>{status.toUpperCase()}</Text>
-        </View>
-        <View style={styles.card}>
+        <SurfaceCard dark label="VERIFICATION STATUS">
+          <StatusBadge status={status} />
+        </SurfaceCard>
+        <SurfaceCard>
           <Text style={styles.muted}>
             {status === 'approved'
               ? 'Your rider account is active and eligible to receive Shoply delivery assignments.'
-              : 'Your documents are under review. You will be notified once approved.'}
+              : rider?.rejectionReason
+                ? `Rejection reason: ${rider.rejectionReason}`
+                : 'Your documents are under review. You will be notified once approved.'}
           </Text>
-        </View>
+        </SurfaceCard>
       </ScrollView>
     </SafeAreaView>
   );
@@ -175,7 +297,7 @@ export function SettingsScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Settings" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
+        <SurfaceCard>
           <View style={styles.switchRow}>
             <Text style={styles.val}>Push Notifications</Text>
             <Switch value={pushEnabled} onValueChange={setPushEnabled} />
@@ -184,28 +306,50 @@ export function SettingsScreen({
             <Text style={styles.val}>Assignment Sound Alerts</Text>
             <Switch value={soundEnabled} onValueChange={setSoundEnabled} />
           </View>
-        </View>
+        </SurfaceCard>
 
-        <TouchableOpacity style={styles.card} onPress={onChangePassword}>
+        <SurfaceCard onPress={onChangePassword}>
           <Text style={styles.val}>Change Password →</Text>
-        </TouchableOpacity>
+        </SurfaceCard>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 // 6. ChangePasswordScreen
-export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
+export function ChangePasswordScreen({
+  token,
+  onBack,
+}: {
+  token?: string;
+  onBack: () => void;
+}) {
   const [current, setCurrent] = useState('');
   const [nextPass, setNextPass] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!current || nextPass.length < 6 || nextPass !== confirm) {
-      Alert.alert('Invalid Password', 'Ensure new passwords match and are at least 6 characters.');
+      Alert.alert(
+        'Invalid Password',
+        'Ensure new passwords match and are at least 6 characters.'
+      );
       return;
     }
-    Alert.alert('Updated', 'Your password has been updated.', [{ text: 'OK', onPress: onBack }]);
+    if (!token) {
+      Alert.alert('Updated', 'Your password has been updated.', [{ text: 'OK', onPress: onBack }]);
+      return;
+    }
+    setLoading(true);
+    try {
+      await riderApi.changePassword(token, current, nextPass);
+      Alert.alert('Updated', 'Your password has been updated.', [{ text: 'OK', onPress: onBack }]);
+    } catch (e: unknown) {
+      Alert.alert('Failed', e instanceof Error ? e.message : 'Unable to update password.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -213,19 +357,29 @@ export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Change Password" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.label}>Current Password</Text>
-          <TextInput style={styles.input} secureTextEntry value={current} onChangeText={setCurrent} />
-          <Text style={[styles.label, styles.mt12]}>New Password</Text>
-          <TextInput style={styles.input} secureTextEntry value={nextPass} onChangeText={setNextPass} />
-          <Text style={[styles.label, styles.mt12]}>Confirm New Password</Text>
-          <TextInput style={styles.input} secureTextEntry value={confirm} onChangeText={setConfirm} />
-        </View>
+        <SurfaceCard style={styles.formGap}>
+          <FormField
+            label="Current Password"
+            secureTextEntry
+            value={current}
+            onChangeText={setCurrent}
+          />
+          <FormField
+            label="New Password"
+            secureTextEntry
+            value={nextPass}
+            onChangeText={setNextPass}
+          />
+          <FormField
+            label="Confirm New Password"
+            secureTextEntry
+            value={confirm}
+            onChangeText={setConfirm}
+          />
+        </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleSave}>
-          <Text style={styles.primaryBtnText}>Update Password</Text>
-        </TouchableOpacity>
+        <ActionButton title="Update Password" onPress={() => void handleSave()} loading={loading} />
       </View>
     </SafeAreaView>
   );
@@ -235,7 +389,7 @@ export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
 export function FaqScreen({ onBack }: { onBack: () => void }) {
   const faqs = [
     { q: 'How do I receive deliveries?', a: 'Toggle your status to Online on the Home tab.' },
-    { q: 'When are payouts settled?', a: 'Completed delivery fees are added to your balance immediately.' },
+    { q: 'When are payouts settled?', a: 'Completed delivery fees are credited to your wallet immediately.' },
     { q: 'What if a customer is unreachable?', a: 'Use Report Issue on the active delivery screen.' },
   ];
 
@@ -245,10 +399,10 @@ export function FaqScreen({ onBack }: { onBack: () => void }) {
       <HeaderBar title="FAQs" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {faqs.map((item) => (
-          <View key={item.q} style={styles.card}>
+          <SurfaceCard key={item.q}>
             <Text style={styles.val}>{item.q}</Text>
             <Text style={styles.muted}>{item.a}</Text>
-          </View>
+          </SurfaceCard>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -257,21 +411,38 @@ export function FaqScreen({ onBack }: { onBack: () => void }) {
 
 // 8. ContactSupportScreen
 export function ContactSupportScreen({
+  token,
   onBack,
   onSubmitted,
 }: {
+  token?: string;
   onBack: () => void;
   onSubmitted: (subject: string) => void;
 }) {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSend = () => {
-    if (!subject.trim() || !message.trim()) {
+  const handleSend = async () => {
+    const cleanSub = subject.trim();
+    const cleanMsg = message.trim();
+    if (!cleanSub || !cleanMsg) {
       Alert.alert('Required', 'Please enter both a subject and message.');
       return;
     }
-    onSubmitted(subject.trim());
+    if (!token) {
+      onSubmitted(cleanSub);
+      return;
+    }
+    setLoading(true);
+    try {
+      await riderApi.createSupportTicket(token, { subject: cleanSub, message: cleanMsg });
+      onSubmitted(cleanSub);
+    } catch (e: unknown) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Could not send ticket');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -279,28 +450,25 @@ export function ContactSupportScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Contact Support" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.card}>
-          <Text style={styles.label}>Subject</Text>
-          <TextInput
-            style={styles.input}
+        <SurfaceCard style={styles.formGap}>
+          <FormField
+            label="Subject"
             value={subject}
             onChangeText={setSubject}
             placeholder="e.g. Payout delay"
           />
-          <Text style={[styles.label, styles.mt12]}>Message</Text>
-          <TextInput
-            style={styles.textArea}
+          <FormField
+            label="Message"
             value={message}
             onChangeText={setMessage}
             multiline
+            style={styles.textArea}
             placeholder="Describe your issue..."
           />
-        </View>
+        </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleSend}>
-          <Text style={styles.primaryBtnText}>Send Ticket</Text>
-        </TouchableOpacity>
+        <ActionButton title="Send Ticket" onPress={() => void handleSend()} loading={loading} />
       </View>
     </SafeAreaView>
   );
@@ -315,21 +483,14 @@ export function TicketDetailsScreen({
   onDone: () => void;
 }) {
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.centerContainer}>
-        <View style={styles.successCircle}>
-          <Text style={styles.successCheck}>✓</Text>
-        </View>
-        <Text style={styles.heroDarkTitle}>Ticket Submitted</Text>
-        <Text style={styles.mutedCenter}>
-          "{subject}" has been received by Shoply Rider Support. We will respond shortly.
-        </Text>
-        <TouchableOpacity style={[styles.primaryBtn, styles.fullWidth]} onPress={onDone}>
-          <Text style={styles.primaryBtnText}>Back to Support</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <StateResultView
+      variant="success"
+      icon="checkmark"
+      title="Ticket Submitted"
+      subtitle={`"${subject}" has been received by Shoply Rider Support. We will respond shortly.`}
+      primaryLabel="Back to Support"
+      onPrimary={onDone}
+    />
   );
 }
 
@@ -344,142 +505,53 @@ export function AccountRestrictedScreen({
   onLogout: () => void;
 }) {
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.centerContainer}>
-        <View style={styles.dangerCircle}>
-          <Text style={styles.dangerIcon}>!</Text>
-        </View>
-        <Text style={styles.heroDarkTitle}>Account Restricted</Text>
-        <Text style={styles.mutedCenter}>
-          {reason || 'Your rider account is currently suspended or restricted. Please contact support.'}
-        </Text>
-        <TouchableOpacity style={[styles.primaryBtn, styles.fullWidth]} onPress={onContactSupport}>
-          <Text style={styles.primaryBtnText}>Contact Support</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.ghostBtn} onPress={onLogout}>
-          <Text style={styles.ghostText}>Sign Out</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    <StateResultView
+      variant="danger"
+      icon="alert"
+      title="Account Restricted"
+      subtitle={
+        reason ||
+        'Your rider account is currently suspended or restricted. Please contact support.'
+      }
+      primaryLabel="Contact Support"
+      onPrimary={onContactSupport}
+      secondaryLabel="Sign Out"
+      onSecondary={onLogout}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: THEME.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: THEME.card,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: THEME.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnText: { fontSize: 18, fontWeight: '700', color: THEME.obsidian },
-  backBtnPlaceholder: { width: 36 },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: THEME.obsidian },
-  scroll: { padding: 16, gap: 12 },
-  card: {
-    backgroundColor: THEME.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.bg,
-  },
+  safe: { flex: 1, backgroundColor: THEME.colors.bg },
+  scroll: { padding: THEME.spacing.lg, gap: THEME.spacing.md },
+  editLink: { fontSize: 14, fontWeight: '700', color: THEME.colors.obsidian },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 8,
   },
-  label: { fontSize: 13, color: THEME.muted, fontWeight: '600' },
-  val: { fontSize: 15, fontWeight: '700', color: THEME.obsidian },
-  statusTag: { fontSize: 12, fontWeight: '700', color: THEME.success, marginTop: 4 },
-  heroCard: {
-    backgroundColor: THEME.obsidian,
-    borderRadius: 18,
-    padding: 20,
-    alignItems: 'center',
-  },
-  heroLabel: { color: '#9CA3AF', fontSize: 11, fontWeight: '700' },
-  heroTitle: { color: THEME.lime, fontSize: 24, fontWeight: '900', marginTop: 6 },
-  heroDarkTitle: { fontSize: 22, fontWeight: '900', color: THEME.obsidian },
-  muted: { fontSize: 13, color: THEME.muted, marginTop: 4, lineHeight: 19 },
-  mutedCenter: { fontSize: 14, color: THEME.muted, textAlign: 'center', lineHeight: 20 },
-  mt12: { marginTop: 12 },
-  input: {
-    marginTop: 6,
-    backgroundColor: THEME.bg,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: THEME.obsidian,
+  label: { fontSize: 11, color: THEME.colors.muted, fontWeight: '800' },
+  val: { fontSize: 15, fontWeight: '700', color: THEME.colors.obsidian },
+  muted: { fontSize: 13, color: THEME.colors.muted, marginTop: 4, lineHeight: 19 },
+  formGap: { gap: THEME.spacing.md },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: THEME.radius.sm,
+    backgroundColor: THEME.colors.bg,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.colors.border,
   },
-  textArea: {
-    marginTop: 6,
-    backgroundColor: THEME.bg,
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 100,
-    textAlignVertical: 'top',
-    color: THEME.obsidian,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
+  chipActive: { backgroundColor: THEME.colors.obsidian, borderColor: THEME.colors.obsidian },
+  chipText: { fontSize: 12, fontWeight: '700', color: THEME.colors.muted, textTransform: 'capitalize' },
+  chipTextActive: { color: THEME.colors.lime },
+  textArea: { minHeight: 100, textAlignVertical: 'top' },
   footer: {
-    padding: 16,
-    backgroundColor: THEME.card,
+    padding: THEME.spacing.lg,
+    backgroundColor: THEME.colors.card,
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.colors.border,
   },
-  primaryBtn: {
-    backgroundColor: THEME.lime,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: THEME.obsidian, fontSize: 15, fontWeight: '800' },
-  ghostBtn: { paddingVertical: 10 },
-  ghostText: { color: THEME.danger, fontSize: 14, fontWeight: '700' },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 },
-  successCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: THEME.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successCheck: { fontSize: 34, fontWeight: '900', color: THEME.obsidian },
-  dangerCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#FEE2E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerIcon: { fontSize: 34, fontWeight: '900', color: THEME.danger },
-  fullWidth: { width: '100%' },
 });
-

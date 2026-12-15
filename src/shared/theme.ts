@@ -1,0 +1,36 @@
+export const THEME = {
+  colors: {
+    obsidian: '#141414',
+    lime: '#94C83D',
+    limeSoft: '#EEF6DF',
+    bg: '#F4F5F2',
+    card: '#FFFFFF',
+    border: '#E5E7EB',
+    text: '#141414',
+    textSecondary: '#374151',
+    muted: '#6B7280',
+    lightText: '#D1D5DB',
+    danger: '#DC2626',
+    dangerSoft: '#FEE2E2',
+    warning: '#D97706',
+    warningSoft: '#FEF3C7',
+    success: '#16A34A',
+    successSoft: '#DCFCE7',
+    info: '#2563EB',
+    infoSoft: '#DBEAFE',
+  },
+  radius: {
+    sm: 10,
+    md: 14,
+    lg: 18,
+    pill: 999,
+  },
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 12,
+    lg: 16,
+    xl: 24,
+  },
+} as const;
+

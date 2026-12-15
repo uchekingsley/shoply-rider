@@ -1,8 +1,22 @@
-import type { DeliveryAssignment, RiderProfile, RiderUser } from '../types/rider';
+import type {
+  BankOption,
+  DeliveryAssignment,
+  RiderBankRecord,
+  RiderPayoutRecord,
+  RiderProfile,
+  RiderUser,
+  WalletTransactionRecord,
+} from '../types/rider';
 
 const API_BASE = (
   process.env.EXPO_PUBLIC_API_URL || 'https://shoply-api-7wre.onrender.com/api'
 ).replace(/\/+$/, '');
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler;
+}
 
 export function formatNaira(amount: number): string {
   return `₦${Number(amount || 0).toLocaleString('en-NG')}`;
@@ -22,6 +36,9 @@ async function apiFetch<T>(
   }
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 401 && token && unauthorizedHandler) {
+    unauthorizedHandler();
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
@@ -79,8 +96,65 @@ export const riderApi = {
     );
   },
 
+  updateLocation(token: string, lat: number, lng: number) {
+    return apiFetch<{ riderProfile: RiderProfile }>(
+      '/rider/location',
+      { method: 'PATCH', body: JSON.stringify({ lat, lng }) },
+      token
+    );
+  },
+
+  registerDeviceToken(token: string, expoPushToken: string) {
+    return apiFetch<{ message: string; expoPushToken: string }>(
+      '/rider/device-token',
+      { method: 'POST', body: JSON.stringify({ expoPushToken }) },
+      token
+    );
+  },
+
+  signUpload(
+    token: string,
+    payload: { purpose: 'kyc' | 'pod'; docType: string; contentType: string }
+  ) {
+    return apiFetch<{
+      bucket: string;
+      path: string;
+      uploadUrl: string;
+      token: string;
+      contentType: string;
+    }>(
+      '/rider/uploads/sign',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  submitKyc(
+    token: string,
+    payload: {
+      idDocumentPath?: string;
+      driversLicensePath?: string;
+      vehicleInsurancePath?: string;
+      selfiePath?: string;
+    }
+  ) {
+    return apiFetch<{ riderProfile: RiderProfile }>(
+      '/rider/kyc',
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
   listDeliveries(token: string) {
     return apiFetch<{ deliveries: DeliveryAssignment[] }>('/rider/deliveries', {}, token);
+  },
+
+  getDelivery(token: string, deliveryId: string) {
+    return apiFetch<{ delivery: DeliveryAssignment }>(
+      `/rider/deliveries/${deliveryId}`,
+      {},
+      token
+    );
   },
 
   acceptDelivery(token: string, deliveryId: string) {
@@ -107,10 +181,13 @@ export const riderApi = {
     );
   },
 
-  completeDelivery(token: string, deliveryId: string, pin: string) {
+  completeDelivery(token: string, deliveryId: string, pin: string, podPhotoPath?: string) {
     return apiFetch<{ delivery: DeliveryAssignment }>(
       `/rider/deliveries/${deliveryId}/complete`,
-      { method: 'POST', body: JSON.stringify({ pin }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({ pin, ...(podPhotoPath ? { podPhotoPath } : {}) }),
+      },
       token
     );
   },
@@ -122,5 +199,114 @@ export const riderApi = {
       token
     );
   },
-};
 
+  getWallet(token: string) {
+    return apiFetch<{
+      walletBalance: number;
+      totalEarnings: number;
+      transactions: WalletTransactionRecord[];
+      payouts: RiderPayoutRecord[];
+    }>('/rider/wallet', {}, token);
+  },
+
+  listSupportedBanks(token: string) {
+    return apiFetch<{ banks: BankOption[] }>('/rider/banks/list', {}, token);
+  },
+
+  listRiderBanks(token: string) {
+    return apiFetch<{ bankAccounts: RiderBankRecord[] }>('/rider/banks', {}, token);
+  },
+
+  addRiderBank(
+    token: string,
+    payload: { bankCode: string; bankName: string; accountNumber: string; accountName?: string }
+  ) {
+    return apiFetch<{ bankAccount: RiderBankRecord }>(
+      '/rider/banks',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  withdraw(
+    token: string,
+    payload: { amount: number; bankAccountId: string },
+    idempotencyKey: string
+  ) {
+    return apiFetch<{
+      payout: RiderPayoutRecord;
+      walletBalance: number;
+      transaction: WalletTransactionRecord;
+    }>(
+      '/rider/withdrawals',
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
+      },
+      token
+    );
+  },
+
+  forgotPassword(identifier: string) {
+    return apiFetch<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ identifier }),
+    });
+  },
+
+  verifyResetCode(identifier: string, code: string) {
+    return apiFetch<{ valid: boolean }>('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, code }),
+    });
+  },
+
+  resetPassword(identifier: string, code: string, newPassword: string) {
+    return apiFetch<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, code, newPassword }),
+    });
+  },
+
+  changePassword(token: string, currentPassword: string, newPassword: string) {
+    return apiFetch<{ message: string }>(
+      '/auth/change-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      },
+      token
+    );
+  },
+
+  updatePersonalProfile(
+    token: string,
+    payload: { firstName?: string; lastName?: string; email?: string; phoneNumber?: string }
+  ) {
+    return apiFetch<{ user: RiderUser }>(
+      '/auth/me',
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  updateVehicle(token: string, payload: { vehicleType?: string; plateNumber?: string }) {
+    return apiFetch<{ riderProfile: RiderProfile }>(
+      '/rider/vehicle',
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  createSupportTicket(
+    token: string,
+    payload: { subject: string; message: string; deliveryId?: string }
+  ) {
+    return apiFetch<{ ticket: { id: string; subject: string; status: string } }>(
+      '/rider/support-tickets',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+};

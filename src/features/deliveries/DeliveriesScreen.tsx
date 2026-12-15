@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { formatNaira } from '../../services/api';
@@ -28,13 +29,23 @@ export function DeliveriesScreen({
   onToggleOnline,
   onSelectDelivery,
 }: DeliveriesScreenProps) {
-  const [tab, setTab] = useState<'active' | 'completed'>('active');
+  const [tab, setTab] = useState<'active' | 'completed' | 'issues'>('active');
+  const [search, setSearch] = useState('');
 
-  const filtered = deliveries.filter((d) =>
-    tab === 'active'
-      ? d.status !== 'delivered' && d.status !== 'rejected'
-      : d.status === 'delivered'
-  );
+  const q = search.trim().toLowerCase();
+  const filtered = deliveries.filter((d) => {
+    const tabOk =
+      tab === 'active'
+        ? d.status !== 'delivered' && d.status !== 'rejected' && d.status !== 'issue_reported'
+        : tab === 'issues'
+          ? d.status === 'issue_reported' || d.status === 'rejected'
+          : d.status === 'delivered';
+    if (!tabOk) return false;
+    if (!q) return true;
+    const addr = d.order?.deliveryAddress;
+    const hay = `${d.orderId} ${addr?.fullName || ''} ${addr?.cityOrLga || addr?.cityOrLGA || ''} ${addr?.state || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   const isApproved = profile?.verificationStatus === 'approved';
 
@@ -72,7 +83,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'active' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'active' && styles.tabTextActive]}>
-            Active ({deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'rejected').length})
+            Active ({deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'rejected' && d.status !== 'issue_reported').length})
           </Text>
         </Pressable>
         <Pressable
@@ -83,7 +94,23 @@ export function DeliveriesScreen({
             Completed ({deliveries.filter((d) => d.status === 'delivered').length})
           </Text>
         </Pressable>
+        <Pressable
+          onPress={() => setTab('issues')}
+          style={[styles.tab, tab === 'issues' && styles.tabActive]}
+        >
+          <Text style={[styles.tabText, tab === 'issues' && styles.tabTextActive]}>
+            Issues ({deliveries.filter((d) => d.status === 'issue_reported' || d.status === 'rejected').length})
+          </Text>
+        </Pressable>
       </View>
+
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search by order ID, customer, or city..."
+        placeholderTextColor="#6B7280"
+        value={search}
+        onChangeText={setSearch}
+      />
 
       <FlatList
         data={filtered}
@@ -191,5 +218,17 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: 48, alignItems: 'center' },
   emptyTitle: { fontSize: 16, fontWeight: '700', color: '#141414' },
   emptySub: { fontSize: 12, color: '#666', marginTop: 4 },
+  searchInput: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: '#141414',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
 });
 
