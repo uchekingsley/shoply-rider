@@ -69,7 +69,8 @@
         {
           "RNMapboxMapsVersion": "11.33.0"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
