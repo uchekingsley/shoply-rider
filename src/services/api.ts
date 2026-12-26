@@ -13,9 +13,20 @@ const API_BASE = (
 ).replace(/\/+$/, '');
 
 let unauthorizedHandler: (() => void) | null = null;
+let handlingUnauthorized = false;
 
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler;
+  handlingUnauthorized = false;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
 }
 
 export function formatNaira(amount: number): string {
@@ -24,26 +35,89 @@ export function formatNaira(amount: number): string {
 
 async function apiFetch<T>(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit & { timeoutMs?: number } = {},
   token?: string | null
 ): Promise<T> {
+  const {
+    timeoutMs = 60000,
+    signal: callerSignal,
+    headers: optionHeaders,
+    ...rest
+  } = options;
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
+    ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...((optionHeaders as Record<string, string>) || {}),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (res.status === 401 && token && unauthorizedHandler) {
-    unauthorizedHandler();
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      headers,
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (res.status === 401 && token && unauthorizedHandler && !handlingUnauthorized) {
+        handlingUnauthorized = true;
+        try {
+          unauthorizedHandler();
+        } finally {
+          queueMicrotask(() => {
+            handlingUnauthorized = false;
+          });
+        }
+      }
+      throw new ApiError(
+        data?.error || `Request failed (${res.status})`,
+        res.status
+      );
+    }
+
+    return data as T;
+  } catch (err: any) {
+    if (err instanceof ApiError) throw err;
+    if (err?.name === 'AbortError') {
+      if (timedOut) {
+        throw new ApiError(
+          'Server is waking up or network is slow. Please try again.',
+          408
+        );
+      }
+      throw err;
+    }
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.warn(`[API] Network error for ${API_BASE}${path}:`, err);
+    }
+    throw new ApiError(
+      'Unable to reach Shoply server. Please check your internet connection and try again.',
+      0
+    );
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
-  }
-  return data as T;
 }
 
 export const riderApi = {

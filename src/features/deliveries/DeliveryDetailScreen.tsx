@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { formatNaira, riderApi } from '../../services/api';
+import { isValidDeliveryPin, sanitizeDeliveryPin } from '../../utils/validation';
 import type { DeliveryAssignment } from '../../types/rider';
 
 interface DeliveryDetailScreenProps {
@@ -142,12 +143,19 @@ export function DeliveryDetailScreen({
             keyboardType="number-pad"
             maxLength={4}
             value={pin}
-            onChangeText={setPin}
+            onChangeText={(value) => setPin(sanitizeDeliveryPin(value))}
           />
           <Pressable
-            disabled={busy || pin.length < 4}
-            onPress={() => runAction(() => riderApi.completeDelivery(token, delivery.id, pin))}
-            style={[styles.btn, styles.btnPrimary, pin.length < 4 && { opacity: 0.5 }]}
+            disabled={busy || !isValidDeliveryPin(pin)}
+            onPress={() => {
+              const cleanPin = pin.trim();
+              if (!isValidDeliveryPin(cleanPin)) {
+                Alert.alert('Invalid PIN', 'Please enter the 4-digit delivery PIN.');
+                return;
+              }
+              void runAction(() => riderApi.completeDelivery(token, delivery.id, cleanPin));
+            }}
+            style={[styles.btn, styles.btnPrimary, !isValidDeliveryPin(pin) && { opacity: 0.5 }]}
           >
             <Text style={styles.btnPrimaryText}>Verify PIN &amp; Complete</Text>
           </Pressable>

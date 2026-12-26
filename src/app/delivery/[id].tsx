@@ -58,10 +58,13 @@ export default function DeliveryFlowRoute() {
 
   useEffect(() => {
     if (!delivery && token && id) {
-      void riderApi.getDelivery(token, id).then((res) => {
-        upsertDelivery(res.delivery);
-        setStage(initialStageFor(res.delivery));
-      });
+      void riderApi
+        .getDelivery(token, id)
+        .then((res) => {
+          upsertDelivery(res.delivery);
+          setStage(initialStageFor(res.delivery));
+        })
+        .catch(() => {});
     }
   }, [delivery, token, id, upsertDelivery]);
 

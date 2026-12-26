@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { riderApi } from '../../services/api';
+import { isValidEmailOrNigerianPhone } from '../../utils/validation';
 import type { RiderProfile, RiderUser } from '../../types/rider';
 
 interface LoginScreenProps {
@@ -24,9 +25,18 @@ export function LoginScreen({ onBack, onForgotPassword, onSuccess }: LoginScreen
 
   const handleLogin = async () => {
     setError(null);
+    const cleanId = identifier.trim();
+    if (!isValidEmailOrNigerianPhone(cleanId)) {
+      setError('Please enter a valid email address or Nigerian phone number.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
     setLoading(true);
     try {
-      const res = await riderApi.login(identifier.trim(), password);
+      const res = await riderApi.login(cleanId, password);
       const me = await riderApi.getMe(res.accessToken);
       onSuccess(res.accessToken, res.user, me.riderProfile);
     } catch (err) {

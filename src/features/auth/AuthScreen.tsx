@@ -11,6 +11,12 @@ import {
   View,
 } from 'react-native';
 import { riderApi } from '../../services/api';
+import {
+  isValidEmail,
+  isValidEmailOrNigerianPhone,
+  isValidNigerianPhone,
+  sanitizePhoneInput,
+} from '../../utils/validation';
 import type { RiderProfile, RiderUser } from '../../types/rider';
 
 interface AuthScreenProps {
@@ -24,25 +30,64 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [identifier, setIdentifier] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [vehicleType, setVehicleType] = useState<'motorcycle' | 'bicycle' | 'van'>('motorcycle');
+  const [vehicleType, setVehicleType] = useState<'motorcycle' | 'bicycle' | 'car' | 'van'>('motorcycle');
   const [plateNumber, setPlateNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
     setError(null);
+    const cleanId = identifier.trim();
+    if (mode === 'login') {
+      if (!isValidEmailOrNigerianPhone(cleanId)) {
+        setError('Please enter a valid email address or Nigerian phone number.');
+        return;
+      }
+      if (!password) {
+        setError('Please enter your password.');
+        return;
+      }
+    } else {
+      if (!firstName.trim()) {
+        setError('Please enter your first name.');
+        return;
+      }
+      if (!lastName.trim()) {
+        setError('Please enter your last name.');
+        return;
+      }
+      const cleanEmail = cleanId && cleanId.includes('@') ? cleanId : undefined;
+      const cleanPhone = phone.trim() || (!cleanId.includes('@') ? cleanId : '');
+      if (!cleanEmail && !cleanPhone) {
+        setError('Please enter a valid email address or Nigerian phone number.');
+        return;
+      }
+      if (cleanEmail && !isValidEmail(cleanEmail)) {
+        setError('Please enter a valid email address.');
+        return;
+      }
+      if (cleanPhone && !isValidNigerianPhone(cleanPhone)) {
+        setError('Please enter a valid Nigerian phone number (e.g. 08031234567).');
+        return;
+      }
+      if (password.length < 6) {
+        setError('Password must be at least 6 characters.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       if (mode === 'login') {
-        const res = await riderApi.login(identifier.trim(), password);
+        const res = await riderApi.login(cleanId, password);
         const me = await riderApi.getMe(res.accessToken);
         onAuthenticated(res.accessToken, res.user, me.riderProfile);
       } else {
         const res = await riderApi.registerRider({
           firstName: firstName.trim(),
           lastName: lastName.trim(),
-          email: identifier.includes('@') ? identifier.trim() : undefined,
-          phoneNumber: phone.trim() || (!identifier.includes('@') ? identifier.trim() : undefined),
+          email: cleanId.includes('@') ? cleanId : undefined,
+          phoneNumber: phone.trim() || (!cleanId.includes('@') ? cleanId : undefined),
           password,
           vehicleType,
           plateNumber: plateNumber.trim() || undefined,
@@ -141,11 +186,11 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 placeholderTextColor="#888"
                 keyboardType="phone-pad"
                 value={phone}
-                onChangeText={setPhone}
+                onChangeText={(value) => setPhone(sanitizePhoneInput(value))}
               />
 
               <View style={styles.vehicleRow}>
-                {(['motorcycle', 'bicycle', 'van'] as const).map((v) => (
+                {(['motorcycle', 'bicycle', 'car', 'van'] as const).map((v) => (
                   <Pressable
                     key={v}
                     onPress={() => setVehicleType(v)}
