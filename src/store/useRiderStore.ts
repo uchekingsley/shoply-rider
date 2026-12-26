@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { riderApi, setUnauthorizedHandler } from '../services/api';
+import { ApiError, riderApi, setUnauthorizedHandler } from '../services/api';
 import {
   deleteSecureItem,
   getSecureItem,
@@ -110,15 +110,19 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
           deliveries: delRes.deliveries,
           hydrated: true,
         });
-      } catch {
-        await deleteSecureItem(TOKEN_KEY);
-        set({
-          token: null,
-          user: null,
-          profile: null,
-          deliveries: [],
-          hydrated: true,
-        });
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          await deleteSecureItem(TOKEN_KEY);
+          set({
+            token: null,
+            user: null,
+            profile: null,
+            deliveries: [],
+            hydrated: true,
+          });
+        } else {
+          set({ hydrated: true });
+        }
       }
     },
 

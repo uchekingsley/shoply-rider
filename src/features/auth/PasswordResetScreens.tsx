@@ -3,6 +3,11 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { riderApi } from '../../services/api';
 import { ActionButton, StateResultView } from '../../shared/components';
 import { THEME } from '../../shared/theme';
+import {
+  isValidEmailOrNigerianPhone,
+  isValidOtp,
+  sanitizeOtpInput,
+} from '../../utils/validation';
 
 export function ForgotPasswordScreen({
   onBack,
@@ -16,8 +21,8 @@ export function ForgotPasswordScreen({
 
   const handleSend = async () => {
     const clean = identifier.trim();
-    if (!clean) {
-      Alert.alert('Required', 'Please enter your email or Nigerian phone number.');
+    if (!isValidEmailOrNigerianPhone(clean)) {
+      Alert.alert('Invalid Input', 'Please enter a valid email or Nigerian phone number.');
       return;
     }
     setLoading(true);
@@ -62,7 +67,7 @@ export function ResetOtpScreen({
 
   const handleVerify = async () => {
     const clean = code.trim();
-    if (clean.length !== 6) {
+    if (!isValidOtp(clean)) {
       Alert.alert('Invalid Code', 'Enter the 6-digit code sent to your contact.');
       return;
     }
@@ -88,7 +93,7 @@ export function ResetOtpScreen({
         keyboardType="number-pad"
         maxLength={6}
         value={code}
-        onChangeText={setCode}
+        onChangeText={(value) => setCode(sanitizeOtpInput(value))}
       />
       <ActionButton title="Verify Code" onPress={() => void handleVerify()} loading={loading} />
     </View>
@@ -114,7 +119,10 @@ export function NewPasswordScreen({
       return;
     }
     if (!identifier || !code) {
-      onSaved();
+      Alert.alert(
+        'Session Expired',
+        'Password reset details are missing. Please restart the password reset process.'
+      );
       return;
     }
     setLoading(true);

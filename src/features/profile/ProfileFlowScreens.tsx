@@ -12,6 +12,11 @@ import {
 } from 'react-native';
 import { riderApi } from '../../services/api';
 import {
+  isValidEmail,
+  isValidNigerianPhone,
+  sanitizePhoneInput,
+} from '../../utils/validation';
+import {
   ActionButton,
   FormField,
   HeaderBar,
@@ -47,14 +52,24 @@ export function PersonalProfileScreen({
       setEditing(false);
       return;
     }
+    const cleanEmail = email.trim();
+    const cleanPhone = phoneNumber.trim();
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return;
+    }
+    if (cleanPhone && !isValidNigerianPhone(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid Nigerian phone number (e.g. 08031234567).');
+      return;
+    }
     setSaving(true);
     try {
       const parts = fullName.trim().split(/\s+/);
       await riderApi.updatePersonalProfile(token, {
         firstName: parts[0] || '',
         lastName: parts.slice(1).join(' ') || '',
-        email: email.trim() || undefined,
-        phoneNumber: phoneNumber.trim() || undefined,
+        email: cleanEmail || undefined,
+        phoneNumber: cleanPhone || undefined,
       });
       onSaved?.();
       setEditing(false);
@@ -98,7 +113,7 @@ export function PersonalProfileScreen({
           <FormField
             label="Phone Number"
             value={phoneNumber}
-            onChangeText={setPhoneNumber}
+            onChangeText={(value) => setPhoneNumber(sanitizePhoneInput(value))}
             keyboardType="phone-pad"
             editable={editing}
           />

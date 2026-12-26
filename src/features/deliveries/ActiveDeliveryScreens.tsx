@@ -33,6 +33,7 @@ import {
   SurfaceCard,
 } from '../../shared/components';
 import { useRiderStore } from '../../store/useRiderStore';
+import { isValidDeliveryPin, sanitizeDeliveryPin } from '../../utils/validation';
 import { THEME } from '../../shared/theme';
 import type { DeliveryAssignment } from '../../types/rider';
 
@@ -328,6 +329,10 @@ export function InTransitScreen({
   }, [info.dropoffAddress]);
 
   const handleMarkArrived = async () => {
+    if (delivery.status === 'in_transit') {
+      onArrivedAtCustomer();
+      return;
+    }
     setLoading(true);
     try {
       const res = await riderApi.updateStatus(token, delivery.id, 'in_transit');
@@ -455,7 +460,8 @@ export function DeliveryPinScreen({
   };
 
   const handleComplete = async () => {
-    if (pin.trim().length < 4) {
+    const cleanPin = pin.trim();
+    if (!isValidDeliveryPin(cleanPin)) {
       Alert.alert('Invalid PIN', 'Please enter the 4-digit delivery PIN from the customer.');
       return;
     }
@@ -472,8 +478,8 @@ export function DeliveryPinScreen({
         });
       }
       const res = podPath
-        ? await riderApi.completeDelivery(token, delivery.id, pin.trim(), podPath)
-        : await riderApi.completeDelivery(token, delivery.id, pin.trim());
+        ? await riderApi.completeDelivery(token, delivery.id, cleanPin, podPath)
+        : await riderApi.completeDelivery(token, delivery.id, cleanPin);
       onUpdated(res.delivery);
       onSuccess();
     } catch (e: unknown) {
@@ -496,9 +502,9 @@ export function DeliveryPinScreen({
           <TextInput
             style={styles.pinInput}
             value={pin}
-            onChangeText={setPin}
+            onChangeText={(value) => setPin(sanitizeDeliveryPin(value))}
             keyboardType="number-pad"
-            maxLength={6}
+            maxLength={4}
             placeholder="• • • •"
             placeholderTextColor={THEME.colors.muted}
           />

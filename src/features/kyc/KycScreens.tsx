@@ -11,6 +11,11 @@ import {
 } from 'react-native';
 import { riderApi } from '../../services/api';
 import {
+  isValidEmail,
+  isValidNigerianPhone,
+  sanitizePhoneInput,
+} from '../../utils/validation';
+import {
   pickRiderImage,
   uploadKycDocumentsMap,
   type KycImageMap,
@@ -28,7 +33,7 @@ export interface KycDraft {
   password: string;
   city: string;
   emergencyContact: string;
-  vehicleType: 'motorcycle' | 'bicycle' | 'van';
+  vehicleType: 'motorcycle' | 'bicycle' | 'car' | 'van';
   plateNumber: string;
   vehicleModel: string;
   documents?: KycDocumentsDraft;
@@ -45,6 +50,36 @@ export function RegisterScreen({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const handleContinue = () => {
+    if (!draft.firstName.trim()) {
+      Alert.alert('Required', 'Please enter your first name.');
+      return;
+    }
+    if (!draft.lastName.trim()) {
+      Alert.alert('Required', 'Please enter your last name.');
+      return;
+    }
+    const cleanEmail = draft.email.trim();
+    const cleanPhone = draft.phoneNumber.trim();
+    if (!cleanEmail && !cleanPhone) {
+      Alert.alert('Required', 'Please enter an email address or Nigerian phone number.');
+      return;
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return;
+    }
+    if (cleanPhone && !isValidNigerianPhone(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid Nigerian phone number (e.g. 08031234567).');
+      return;
+    }
+    if (draft.password.length < 6) {
+      Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
+      return;
+    }
+    onNext();
+  };
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Pressable onPress={onBack}><Text style={styles.back}>← Back</Text></Pressable>
@@ -53,14 +88,15 @@ export function RegisterScreen({
         <TextInput style={[styles.input, { flex: 1 }]} placeholder="First Name" value={draft.firstName} onChangeText={(v) => onChange({ firstName: v })} />
         <TextInput style={[styles.input, { flex: 1 }]} placeholder="Last Name" value={draft.lastName} onChangeText={(v) => onChange({ lastName: v })} />
       </View>
-      <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" value={draft.email} onChangeText={(v) => onChange({ email: v })} />
-      <TextInput style={styles.input} placeholder="Phone (0803...)" keyboardType="phone-pad" value={draft.phoneNumber} onChangeText={(v) => onChange({ phoneNumber: v })} />
+      <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={draft.email} onChangeText={(v) => onChange({ email: v })} />
+      <TextInput style={styles.input} placeholder="Phone (0803...)" keyboardType="phone-pad" value={draft.phoneNumber} onChangeText={(v) => onChange({ phoneNumber: sanitizePhoneInput(v) })} />
       <TextInput style={styles.input} placeholder="Password (min 6 chars)" secureTextEntry value={draft.password} onChangeText={(v) => onChange({ password: v })} />
-      <Pressable onPress={onNext} style={styles.btn}><Text style={styles.btnText}>Continue →</Text></Pressable>
+      <Pressable onPress={handleContinue} style={styles.btn}><Text style={styles.btnText}>Continue →</Text></Pressable>
     </ScrollView>
   );
 }
 
+// Note: Stub screen — no backend phone OTP verification endpoint exists yet.
 export function PhoneVerifyScreen({
   phone,
   onBack,
@@ -95,14 +131,26 @@ export function PersonalInfoScreen({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const handleNext = () => {
+    const cleanEmergency = draft.emergencyContact.trim();
+    if (cleanEmergency && !isValidNigerianPhone(cleanEmergency)) {
+      Alert.alert(
+        'Invalid Phone',
+        'Please enter a valid Nigerian phone number for your emergency contact.'
+      );
+      return;
+    }
+    onNext();
+  };
+
   return (
     <View style={styles.root}>
       <View style={styles.content}>
         <Pressable onPress={onBack}><Text style={styles.back}>← Back</Text></Pressable>
         <Text style={styles.title}>Personal Details</Text>
         <TextInput style={styles.input} placeholder="City (e.g. Ikeja, Lagos)" value={draft.city} onChangeText={(v) => onChange({ city: v })} />
-        <TextInput style={styles.input} placeholder="Emergency Contact" keyboardType="phone-pad" value={draft.emergencyContact} onChangeText={(v) => onChange({ emergencyContact: v })} />
-        <Pressable onPress={onNext} style={styles.btn}><Text style={styles.btnText}>Next: Vehicle Info →</Text></Pressable>
+        <TextInput style={styles.input} placeholder="Emergency Contact" keyboardType="phone-pad" value={draft.emergencyContact} onChangeText={(v) => onChange({ emergencyContact: sanitizePhoneInput(v) })} />
+        <Pressable onPress={handleNext} style={styles.btn}><Text style={styles.btnText}>Next: Vehicle Info →</Text></Pressable>
       </View>
     </View>
   );
@@ -125,7 +173,7 @@ export function VehicleInfoScreen({
         <Pressable onPress={onBack}><Text style={styles.back}>← Back</Text></Pressable>
         <Text style={styles.title}>Vehicle Information</Text>
         <View style={styles.row}>
-          {(['motorcycle', 'bicycle', 'van'] as const).map((v) => (
+          {(['motorcycle', 'bicycle', 'car', 'van'] as const).map((v) => (
             <Pressable key={v} onPress={() => onChange({ vehicleType: v })} style={[styles.chip, draft.vehicleType === v && styles.chipActive]}>
               <Text style={[styles.chipText, draft.vehicleType === v && { color: '#141414' }]}>{v}</Text>
             </Pressable>
