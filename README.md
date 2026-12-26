@@ -57,6 +57,9 @@ rider/
    npx tsc --noEmit
    ```
 
+## Documentation
+Full ecosystem architecture, delivery flow & API reference, and setup/EAS runbooks live in [`docs/README.md`](docs/README.md).
+
 ## Related Repositories
 - **Customer App:** [uchekingsley/shoply](https://github.com/uchekingsley/shoply)
 - **Backend API:** [uchekingsley/shoply-api](https://github.com/uchekingsley/shoply-api)
