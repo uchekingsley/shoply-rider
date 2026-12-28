@@ -17,11 +17,13 @@ export default function VerificationPendingRoute() {
   const refreshData = useRiderStore((s) => s.refreshData);
 
   const [reuploading, setReuploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [docs, setDocs] = useState<KycDraft['documents']>({});
 
   if (reuploading) {
     return (
       <DocumentVerifyScreen
+        loading={submitting}
         draft={{
           firstName: '',
           lastName: '',
@@ -38,7 +40,8 @@ export default function VerificationPendingRoute() {
         onChange={(patch) => setDocs(patch.documents || {})}
         onBack={() => setReuploading(false)}
         onNext={async () => {
-          if (!token) return;
+          if (!token || submitting) return;
+          setSubmitting(true);
           try {
             const kycPayload = await uploadKycDocumentsMap(token, docs || {});
             if (Object.keys(kycPayload).length === 0) {
@@ -51,6 +54,8 @@ export default function VerificationPendingRoute() {
             Alert.alert('Submitted', 'Your KYC documents have been resubmitted for review.');
           } catch (e: unknown) {
             Alert.alert('Upload Failed', e instanceof Error ? e.message : 'Unable to upload KYC');
+          } finally {
+            setSubmitting(false);
           }
         }}
       />

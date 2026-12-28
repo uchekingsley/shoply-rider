@@ -189,11 +189,13 @@ export function VehicleInfoScreen({
 
 export function DocumentVerifyScreen({
   draft,
+  loading = false,
   onChange,
   onBack,
   onNext,
 }: {
   draft?: KycDraft;
+  loading?: boolean;
   onChange?: (patch: Partial<KycDraft>) => void;
   onBack: () => void;
   onNext: () => void;
@@ -242,7 +244,17 @@ export function DocumentVerifyScreen({
             </Text>
           </Pressable>
         ))}
-        <Pressable onPress={onNext} style={styles.btn}><Text style={styles.btnText}>Review Application →</Text></Pressable>
+        <Pressable
+          onPress={onNext}
+          disabled={loading}
+          style={[styles.btn, loading && styles.btnDisabled]}
+        >
+          {loading ? (
+            <ActivityIndicator color="#141414" />
+          ) : (
+            <Text style={styles.btnText}>Review Application →</Text>
+          )}
+        </Pressable>
       </View>
     </View>
   );
@@ -390,6 +402,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 15, fontWeight: '700', color: '#141414' },
   pill: { backgroundColor: '#ECFCCB', color: '#3F6212', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, fontSize: 11, fontWeight: '800' },
   btn: { backgroundColor: '#94C83D', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
+  btnDisabled: { opacity: 0.65 },
   btnText: { color: '#141414', fontSize: 14, fontWeight: '800' },
   error: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
 });

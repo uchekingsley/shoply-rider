@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -16,6 +17,7 @@ interface DeliveriesScreenProps {
   profile: RiderProfile | null;
   deliveries: DeliveryAssignment[];
   refreshing: boolean;
+  togglingAvailability?: boolean;
   onRefresh: () => void;
   onToggleOnline: (next: boolean) => void;
   onSelectDelivery: (delivery: DeliveryAssignment) => void;
@@ -25,6 +27,7 @@ export function DeliveriesScreen({
   profile,
   deliveries,
   refreshing,
+  togglingAvailability = false,
   onRefresh,
   onToggleOnline,
   onSelectDelivery,
@@ -59,13 +62,18 @@ export function DeliveriesScreen({
             {profile?.isOnline ? 'Online & Ready' : 'Offline'}
           </Text>
         </View>
-        <Switch
-          value={Boolean(profile?.isOnline)}
-          onValueChange={onToggleOnline}
-          disabled={!isApproved}
-          trackColor={{ false: '#333', true: '#94C83D' }}
-          thumbColor="#FFFFFF"
-        />
+        <View style={styles.switchWrap}>
+          {togglingAvailability ? (
+            <ActivityIndicator size="small" color="#94C83D" />
+          ) : null}
+          <Switch
+            value={Boolean(profile?.isOnline)}
+            onValueChange={onToggleOnline}
+            disabled={!isApproved || togglingAvailability}
+            trackColor={{ false: '#333', true: '#94C83D' }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
       </View>
 
       {!isApproved && (
@@ -163,6 +171,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
+  switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
   headerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 2 },
   pendingBanner: {

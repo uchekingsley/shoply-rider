@@ -208,6 +208,7 @@ export function WithdrawalScreen({
 export function BankAccountsScreen({
   accounts,
   selectedId,
+  busyBankId = null,
   onBack,
   onSelect,
   onSetDefault,
@@ -216,6 +217,7 @@ export function BankAccountsScreen({
 }: {
   accounts: BankAccount[];
   selectedId?: string;
+  busyBankId?: string | null;
   onBack: () => void;
   onSelect: (acc: BankAccount) => void;
   onSetDefault?: (acc: BankAccount) => void;
@@ -232,43 +234,60 @@ export function BankAccountsScreen({
             <Text style={styles.txDate}>No bank accounts saved yet.</Text>
           </SurfaceCard>
         ) : (
-          accounts.map((acc) => (
-            <SurfaceCard key={acc.id} active={selectedId === acc.id} onPress={() => onSelect(acc)}>
-              <View style={styles.bankHeaderRow}>
-                <View style={styles.flex1}>
-                  <Text style={styles.txTitle}>{acc.bankName}</Text>
-                  <Text style={styles.txDate}>
-                    {acc.accountNumber} • {acc.accountName}
-                  </Text>
+          accounts.map((acc) => {
+            const isBusy = busyBankId === acc.id;
+            return (
+              <SurfaceCard key={acc.id} active={selectedId === acc.id} onPress={() => onSelect(acc)}>
+                <View style={styles.bankHeaderRow}>
+                  <View style={styles.flex1}>
+                    <Text style={styles.txTitle}>{acc.bankName}</Text>
+                    <Text style={styles.txDate}>
+                      {acc.accountNumber} • {acc.accountName}
+                    </Text>
+                  </View>
+                  {acc.isDefault ? (
+                    <View style={styles.defaultBadge}>
+                      <Text style={styles.defaultBadgeText}>Default</Text>
+                    </View>
+                  ) : null}
                 </View>
-                {acc.isDefault ? (
-                  <View style={styles.defaultBadge}>
-                    <Text style={styles.defaultBadgeText}>Default</Text>
+                {(onSetDefault && !acc.isDefault) || onDelete ? (
+                  <View style={styles.bankActionRow}>
+                    {onSetDefault && !acc.isDefault ? (
+                      <TouchableOpacity
+                        disabled={isBusy}
+                        style={[styles.bankActionBtn, isBusy && styles.bankActionDisabled]}
+                        onPress={() => onSetDefault(acc)}
+                      >
+                        {isBusy ? (
+                          <ActivityIndicator size="small" color={THEME.colors.obsidian} />
+                        ) : (
+                          <Text style={styles.bankActionText}>Set Default</Text>
+                        )}
+                      </TouchableOpacity>
+                    ) : null}
+                    {onDelete ? (
+                      <TouchableOpacity
+                        disabled={isBusy}
+                        style={[
+                          styles.bankActionBtn,
+                          styles.bankDeleteBtn,
+                          isBusy && styles.bankActionDisabled,
+                        ]}
+                        onPress={() => onDelete(acc)}
+                      >
+                        {isBusy ? (
+                          <ActivityIndicator size="small" color={THEME.colors.danger} />
+                        ) : (
+                          <Text style={styles.bankDeleteText}>Delete</Text>
+                        )}
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 ) : null}
-              </View>
-              {(onSetDefault && !acc.isDefault) || onDelete ? (
-                <View style={styles.bankActionRow}>
-                  {onSetDefault && !acc.isDefault ? (
-                    <TouchableOpacity
-                      style={styles.bankActionBtn}
-                      onPress={() => onSetDefault(acc)}
-                    >
-                      <Text style={styles.bankActionText}>Set Default</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                  {onDelete ? (
-                    <TouchableOpacity
-                      style={[styles.bankActionBtn, styles.bankDeleteBtn]}
-                      onPress={() => onDelete(acc)}
-                    >
-                      <Text style={styles.bankDeleteText}>Delete</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              ) : null}
-            </SurfaceCard>
-          ))
+              </SurfaceCard>
+            );
+          })
         )}
       </ScrollView>
       <View style={styles.footer}>
@@ -533,6 +552,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
   },
+  bankActionDisabled: { opacity: 0.65 },
   bankActionText: { fontSize: 12, fontWeight: '700', color: THEME.colors.obsidian },
   bankDeleteBtn: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
   bankDeleteText: { fontSize: 12, fontWeight: '700', color: THEME.colors.danger },

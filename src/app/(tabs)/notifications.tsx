@@ -15,6 +15,7 @@ export default function NotificationsTabRoute() {
   const markNotificationRead = useRiderStore((s) => s.markNotificationRead);
   const markAllNotificationsRead = useRiderStore((s) => s.markAllNotificationsRead);
   const [selected, setSelected] = useState<DeliveryAssignment | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   if (selected) {
     return (
@@ -34,6 +35,7 @@ export default function NotificationsTabRoute() {
     <NotificationsScreen
       notifications={notifications}
       unreadCount={unreadCount}
+      markingAll={markingAll}
       onMarkRead={(id) => {
         void markNotificationRead(id).catch((err) => {
           Alert.alert(
@@ -43,12 +45,18 @@ export default function NotificationsTabRoute() {
         });
       }}
       onMarkAllRead={() => {
-        void markAllNotificationsRead().catch((err) => {
-          Alert.alert(
-            'Error',
-            err instanceof Error ? err.message : 'Unable to mark notifications as read.'
-          );
-        });
+        if (markingAll) return;
+        setMarkingAll(true);
+        void markAllNotificationsRead()
+          .catch((err) => {
+            Alert.alert(
+              'Error',
+              err instanceof Error ? err.message : 'Unable to mark notifications as read.'
+            );
+          })
+          .finally(() => {
+            setMarkingAll(false);
+          });
       }}
     />
   );

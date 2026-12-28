@@ -20,6 +20,7 @@ export default function HomeTabRoute() {
   const flushOfflineActions = useRiderStore((s) => s.flushOfflineActions);
 
   const [dismissedOfferIds, setDismissedOfferIds] = useState<string[]>([]);
+  const [togglingAvailability, setTogglingAvailability] = useState(false);
 
   const pendingOffer =
     profile?.isOnline && profile?.verificationStatus === 'approved'
@@ -28,7 +29,20 @@ export default function HomeTabRoute() {
         ) || null
       : null;
 
+  const runToggle = async (next: boolean) => {
+    if (togglingAvailability) return;
+    setTogglingAvailability(true);
+    try {
+      await toggleOnline(next);
+    } catch (err) {
+      Alert.alert('Cannot Change Status', err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setTogglingAvailability(false);
+    }
+  };
+
   const handleToggle = async (next: boolean) => {
+    if (togglingAvailability) return;
     if (next && !profile?.isOnline) {
       Alert.alert(
         'Location Sharing Notice',
@@ -37,26 +51,15 @@ export default function HomeTabRoute() {
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Go Online',
-            onPress: async () => {
-              try {
-                await toggleOnline(true);
-              } catch (err) {
-                Alert.alert(
-                  'Cannot Change Status',
-                  err instanceof Error ? err.message : 'Failed'
-                );
-              }
+            onPress: () => {
+              void runToggle(true);
             },
           },
         ]
       );
       return;
     }
-    try {
-      await toggleOnline(next);
-    } catch (err) {
-      Alert.alert('Cannot Change Status', err instanceof Error ? err.message : 'Failed');
-    }
+    await runToggle(next);
   };
 
   return (
@@ -69,6 +72,7 @@ export default function HomeTabRoute() {
         user={user}
         profile={profile}
         deliveries={deliveries}
+        togglingAvailability={togglingAvailability}
         onToggleOnline={(next) => void handleToggle(next)}
         onSelectDelivery={(d) => router.push(`/delivery/${d.id}`)}
         onOpenDeliveries={() => router.push('/(tabs)/deliveries')}

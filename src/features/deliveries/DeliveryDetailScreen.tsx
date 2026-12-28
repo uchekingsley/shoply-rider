@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Pressable,
@@ -97,16 +98,24 @@ export function DeliveryDetailScreen({
           <Pressable
             disabled={busy}
             onPress={() => runAction(() => riderApi.rejectDelivery(token, delivery.id))}
-            style={[styles.btn, styles.btnDanger]}
+            style={[styles.btn, styles.btnDanger, busy && styles.btnBusy]}
           >
-            <Text style={styles.btnDangerText}>Reject</Text>
+            {busy ? (
+              <ActivityIndicator size="small" color="#B91C1C" />
+            ) : (
+              <Text style={styles.btnDangerText}>Reject</Text>
+            )}
           </Pressable>
           <Pressable
             disabled={busy}
             onPress={() => runAction(() => riderApi.acceptDelivery(token, delivery.id))}
-            style={[styles.btn, styles.btnPrimary]}
+            style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
           >
-            <Text style={styles.btnPrimaryText}>Accept Delivery</Text>
+            {busy ? (
+              <ActivityIndicator size="small" color="#141414" />
+            ) : (
+              <Text style={styles.btnPrimaryText}>Accept Delivery</Text>
+            )}
           </Pressable>
         </View>
       )}
@@ -115,9 +124,13 @@ export function DeliveryDetailScreen({
         <Pressable
           disabled={busy}
           onPress={() => runAction(() => riderApi.updateStatus(token, delivery.id, 'picked_up'))}
-          style={[styles.btn, styles.btnPrimary]}
+          style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
         >
-          <Text style={styles.btnPrimaryText}>Confirm Pickup</Text>
+          {busy ? (
+            <ActivityIndicator size="small" color="#141414" />
+          ) : (
+            <Text style={styles.btnPrimaryText}>Confirm Pickup</Text>
+          )}
         </Pressable>
       )}
 
@@ -125,9 +138,13 @@ export function DeliveryDetailScreen({
         <Pressable
           disabled={busy}
           onPress={() => runAction(() => riderApi.updateStatus(token, delivery.id, 'in_transit'))}
-          style={[styles.btn, styles.btnPrimary]}
+          style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
         >
-          <Text style={styles.btnPrimaryText}>Start Transit</Text>
+          {busy ? (
+            <ActivityIndicator size="small" color="#141414" />
+          ) : (
+            <Text style={styles.btnPrimaryText}>Start Transit</Text>
+          )}
         </Pressable>
       )}
 
@@ -155,9 +172,18 @@ export function DeliveryDetailScreen({
               }
               void runAction(() => riderApi.completeDelivery(token, delivery.id, cleanPin));
             }}
-            style={[styles.btn, styles.btnPrimary, !isValidDeliveryPin(pin) && { opacity: 0.5 }]}
+            style={[
+              styles.btn,
+              styles.btnPrimary,
+              !isValidDeliveryPin(pin) && { opacity: 0.5 },
+              busy && styles.btnBusy,
+            ]}
           >
-            <Text style={styles.btnPrimaryText}>Verify PIN &amp; Complete</Text>
+            {busy ? (
+              <ActivityIndicator size="small" color="#141414" />
+            ) : (
+              <Text style={styles.btnPrimaryText}>Verify PIN &amp; Complete</Text>
+            )}
           </Pressable>
         </View>
       )}
@@ -183,9 +209,13 @@ export function DeliveryDetailScreen({
                 onPress={() =>
                   runAction(() => riderApi.reportIssue(token, delivery.id, issueNote.trim()))
                 }
-                style={[styles.btn, styles.btnDark]}
+                style={[styles.btn, styles.btnDark, busy && styles.btnBusy]}
               >
-                <Text style={styles.btnDarkText}>Submit Issue</Text>
+                {busy ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnDarkText}>Submit Issue</Text>
+                )}
               </Pressable>
             </View>
           )}
@@ -228,6 +258,7 @@ const styles = StyleSheet.create({
   itemSub: { fontSize: 13, fontWeight: '700', color: '#141414' },
   actionRow: { flexDirection: 'row', gap: 10 },
   btn: { flex: 1, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  btnBusy: { opacity: 0.65 },
   btnPrimary: { backgroundColor: '#94C83D' },
   btnPrimaryText: { color: '#141414', fontSize: 14, fontWeight: '800' },
   btnDanger: { backgroundColor: '#FEE2E2' },
