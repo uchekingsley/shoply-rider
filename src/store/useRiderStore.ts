@@ -356,16 +356,23 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       const idempotencyKey =
         providedKey || `wd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await riderApi.withdraw(token, { amount, bankAccountId }, idempotencyKey);
-      set((state) => ({
-        walletBalance: res.walletBalance,
-        reservedWithdrawals: state.reservedWithdrawals + res.payout.amount,
-        remainingDailyLimit: Math.max(0, state.remainingDailyLimit - res.payout.amount),
-        walletTransactions: [
-          res.transaction,
-          ...state.walletTransactions.filter((t) => t.id !== res.transaction.id),
-        ],
-        payouts: [res.payout, ...state.payouts.filter((p) => p.id !== res.payout.id)],
-      }));
+      const tx = res.transaction;
+      set((state) => {
+        const alreadyRecorded = state.payouts.some((p) => p.id === res.payout.id);
+        return {
+          walletBalance: res.walletBalance,
+          reservedWithdrawals: alreadyRecorded
+            ? state.reservedWithdrawals
+            : state.reservedWithdrawals + res.payout.amount,
+          remainingDailyLimit: alreadyRecorded
+            ? state.remainingDailyLimit
+            : Math.max(0, state.remainingDailyLimit - res.payout.amount),
+          walletTransactions: tx
+            ? [tx, ...state.walletTransactions.filter((t) => t.id !== tx.id)]
+            : state.walletTransactions,
+          payouts: [res.payout, ...state.payouts.filter((p) => p.id !== res.payout.id)],
+        };
+      });
       return res.payout.reference;
     },
 
@@ -400,7 +407,16 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
         deliveries: [],
         notifications: [],
         unreadCount: 0,
+        bankAccounts: [],
+        selectedBankId: null,
+        walletBalance: null,
+        pendingEarnings: 0,
+        reservedWithdrawals: 0,
+        remainingDailyLimit: 50000,
+        walletTransactions: [],
         payouts: [],
+        withdrawnAmount: 0,
+        customTransactions: [],
         refreshing: false,
       });
     },

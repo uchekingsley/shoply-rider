@@ -32,7 +32,13 @@ export interface RiderTransaction {
   date: string;
   amount: number;
   type: 'earning' | 'withdrawal' | 'refund';
-  status: 'Completed' | 'Processing' | 'Failed';
+  status:
+    | 'Completed'
+    | 'Processing'
+    | 'Awaiting Approval'
+    | 'Failed'
+    | 'Rejected'
+    | 'Reversed';
   reference: string;
 }
 

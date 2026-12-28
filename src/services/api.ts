@@ -372,7 +372,7 @@ export const riderApi = {
     return apiFetch<{
       payout: RiderPayoutRecord;
       walletBalance: number;
-      transaction: WalletTransactionRecord;
+      transaction?: WalletTransactionRecord;
     }>(
       '/rider/withdrawals',
       {
