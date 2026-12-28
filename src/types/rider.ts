@@ -25,6 +25,9 @@ export interface RiderProfile {
   phoneNumber?: string | null;
   vehicleType: string;
   plateNumber?: string | null;
+  vehicleModel?: string | null;
+  city?: string | null;
+  emergencyContact?: string | null;
   verificationStatus: VerificationStatus;
   rejectionReason?: string | null;
   idDocumentPath?: string | null;
@@ -108,6 +111,7 @@ export interface DeliveryOrder {
   total: number;
   paymentMethod: string;
   paymentStatus: string;
+  courierHub?: string | null;
   deliveryAddress: DeliveryAddress;
   items: OrderItem[];
 }
@@ -118,11 +122,24 @@ export interface DeliveryAssignment {
   riderId: string;
   status: DeliveryStatus;
   riderFee: number;
+  pickupName?: string | null;
+  pickupAddress?: string | null;
+  expiresAt?: string | null;
+  pinAttempts?: number;
   issueNote?: string | null;
   podPhotoPath?: string | null;
   assignedAt: string;
   acceptedAt?: string | null;
   deliveredAt?: string | null;
   order?: DeliveryOrder | null;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  category: 'order' | 'promo' | 'system' | string;
+  isRead: boolean;
+  createdAt: string;
 }
 

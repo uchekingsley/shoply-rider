@@ -15,6 +15,7 @@ export type OfflineAction =
       kind: 'complete_delivery';
       deliveryId: string;
       pin: string;
+      podPhotoPath?: string;
       createdAt: string;
     };
 

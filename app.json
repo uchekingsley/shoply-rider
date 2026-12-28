@@ -84,6 +84,9 @@
         "projectId": "efbad845-a765-48fa-8710-40977719e628"
       }
     },
-    "owner": "uchek"
+    "owner": "uchek",
+    "updates": {
+      "url": "https://u.expo.dev/efbad845-a765-48fa-8710-40977719e628"
+    }
   }
 }

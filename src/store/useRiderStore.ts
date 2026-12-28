@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ApiError, riderApi, setUnauthorizedHandler } from '../services/api';
+import { ApiError, notificationApi, riderApi, setUnauthorizedHandler } from '../services/api';
 import {
   deleteSecureItem,
   getSecureItem,
@@ -13,8 +13,10 @@ import {
 } from '../shared/storage/offlineQueue';
 import type { BankAccount, RiderTransaction } from '../features/earnings/EarningsFlowScreens';
 import type {
+  AppNotification,
   BankOption,
   DeliveryAssignment,
+  RiderPayoutRecord,
   RiderProfile,
   RiderUser,
   WalletTransactionRecord,
@@ -28,6 +30,8 @@ interface RiderStoreState {
   user: RiderUser | null;
   profile: RiderProfile | null;
   deliveries: DeliveryAssignment[];
+  notifications: AppNotification[];
+  unreadCount: number;
   refreshing: boolean;
   queuedActions: OfflineAction[];
   riderCoords: { lat: number; lng: number } | null;
@@ -36,6 +40,7 @@ interface RiderStoreState {
   selectedBankId: string | null;
   walletBalance: number | null;
   walletTransactions: WalletTransactionRecord[];
+  payouts: RiderPayoutRecord[];
   withdrawnAmount: number;
   customTransactions: RiderTransaction[];
   lastTicketSubject: string;
@@ -50,6 +55,8 @@ interface RiderStoreState {
   toggleOnline: (next: boolean) => Promise<void>;
   setRiderCoords: (coords: { lat: number; lng: number }) => void;
   upsertDelivery: (updated: DeliveryAssignment) => void;
+  markNotificationRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
   queueOfflineAction: (action: Omit<OfflineAction, 'id' | 'createdAt'>) => Promise<void>;
   flushOfflineActions: () => Promise<number>;
   addBankAccount: (bank: BankAccount) => void;
@@ -59,6 +66,8 @@ interface RiderStoreState {
     accountNumber: string;
     accountName: string;
   }) => Promise<BankAccount>;
+  deleteBankFromServer: (bankId: string) => Promise<void>;
+  setDefaultBankOnServer: (bankId: string) => Promise<void>;
   withdrawFromServer: (amount: number, bankAccountId: string) => Promise<string>;
   selectBank: (bankId: string) => void;
   recordWithdrawal: (amount: number, bank: BankAccount) => string;
@@ -77,6 +86,8 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
     user: null,
     profile: null,
     deliveries: [],
+    notifications: [],
+    unreadCount: 0,
     refreshing: false,
     queuedActions: [],
     riderCoords: null,
@@ -85,6 +96,7 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
     selectedBankId: null,
     walletBalance: null,
     walletTransactions: [],
+    payouts: [],
     withdrawnAmount: 0,
     customTransactions: [],
     lastTicketSubject: '',
@@ -138,12 +150,13 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       set({ refreshing: true });
       try {
         await get().flushOfflineActions();
-        const [meRes, delRes, walletRes, banksRes, supportedRes] = await Promise.all([
+        const [meRes, delRes, walletRes, banksRes, supportedRes, notifRes] = await Promise.all([
           riderApi.getMe(token),
           riderApi.listDeliveries(token),
           riderApi.getWallet(token).catch(() => null),
           riderApi.listRiderBanks(token).catch(() => null),
           riderApi.listSupportedBanks(token).catch(() => null),
+          notificationApi.listNotifications(token).catch(() => null),
         ]);
         const mappedBanks: BankAccount[] | undefined = banksRes?.bankAccounts.map((b) => ({
           id: b.id,
@@ -157,10 +170,17 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
           user: meRes.user,
           profile: meRes.riderProfile,
           deliveries: delRes.deliveries,
+          notifications: notifRes?.notifications ?? state.notifications,
+          unreadCount: notifRes?.unreadCount ?? state.unreadCount,
           walletBalance: walletRes?.walletBalance ?? meRes.riderProfile?.walletBalance ?? state.walletBalance,
           walletTransactions: walletRes?.transactions ?? state.walletTransactions,
+          payouts: walletRes?.payouts ?? state.payouts,
           bankAccounts: mappedBanks ?? state.bankAccounts,
-          selectedBankId: state.selectedBankId || mappedBanks?.[0]?.id || null,
+          selectedBankId:
+            state.selectedBankId ||
+            mappedBanks?.find((b) => b.isDefault)?.id ||
+            mappedBanks?.[0]?.id ||
+            null,
           bankOptions: supportedRes?.banks ?? state.bankOptions,
         }));
       } finally {
@@ -185,6 +205,31 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       }));
     },
 
+    markNotificationRead: async (notificationId) => {
+      const { token } = get();
+      if (!token) return;
+      const res = await notificationApi.markNotificationRead(token, notificationId);
+      set((state) => {
+        const notifications = state.notifications.map((n) =>
+          n.id === notificationId ? { ...n, ...res.notification, isRead: true } : n
+        );
+        return {
+          notifications,
+          unreadCount: notifications.filter((n) => !n.isRead).length,
+        };
+      });
+    },
+
+    markAllNotificationsRead: async () => {
+      const { token } = get();
+      if (!token) return;
+      await notificationApi.markAllNotificationsRead(token);
+      set((state) => ({
+        notifications: state.notifications.map((n) => ({ ...n, isRead: true })),
+        unreadCount: 0,
+      }));
+    },
+
     queueOfflineAction: async (action) => {
       const next = await enqueueOfflineAction(action);
       set({ queuedActions: next });
@@ -205,7 +250,12 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
             const res = await riderApi.updateStatus(token, item.deliveryId, item.status);
             get().upsertDelivery(res.delivery);
           } else if (item.kind === 'complete_delivery') {
-            const res = await riderApi.completeDelivery(token, item.deliveryId, item.pin);
+            const res = await riderApi.completeDelivery(
+              token,
+              item.deliveryId,
+              item.pin,
+              item.podPhotoPath
+            );
             get().upsertDelivery(res.delivery);
           }
           flushed += 1;
@@ -245,6 +295,36 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       return bank;
     },
 
+    deleteBankFromServer: async (bankId) => {
+      const { token } = get();
+      if (!token) throw new Error('Not authenticated.');
+      await riderApi.deleteBank(token, bankId);
+      set((state) => {
+        const remaining = state.bankAccounts.filter((b) => b.id !== bankId);
+        const nextSelected =
+          state.selectedBankId === bankId
+            ? remaining.find((b) => b.isDefault)?.id || remaining[0]?.id || null
+            : state.selectedBankId;
+        return {
+          bankAccounts: remaining,
+          selectedBankId: nextSelected,
+        };
+      });
+    },
+
+    setDefaultBankOnServer: async (bankId) => {
+      const { token } = get();
+      if (!token) throw new Error('Not authenticated.');
+      await riderApi.setDefaultBank(token, bankId);
+      set((state) => ({
+        bankAccounts: state.bankAccounts.map((b) => ({
+          ...b,
+          isDefault: b.id === bankId,
+        })),
+        selectedBankId: bankId,
+      }));
+    },
+
     withdrawFromServer: async (amount, bankAccountId) => {
       const { token } = get();
       if (!token) throw new Error('Not authenticated.');
@@ -253,6 +333,7 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       set((state) => ({
         walletBalance: res.walletBalance,
         walletTransactions: [res.transaction, ...state.walletTransactions],
+        payouts: [res.payout, ...state.payouts],
       }));
       return res.payout.reference;
     },
@@ -286,6 +367,9 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
         user: null,
         profile: null,
         deliveries: [],
+        notifications: [],
+        unreadCount: 0,
+        payouts: [],
         refreshing: false,
       });
     },

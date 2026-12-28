@@ -272,6 +272,9 @@ export function ReviewApplicationScreen({
         password: draft.password,
         vehicleType: draft.vehicleType,
         plateNumber: draft.plateNumber.trim() || undefined,
+        vehicleModel: draft.vehicleModel.trim() || undefined,
+        city: draft.city.trim() || undefined,
+        emergencyContact: draft.emergencyContact.trim() || undefined,
       });
 
       let finalProfile = res.riderProfile;

@@ -5,15 +5,19 @@ import {
   AddBankAccountScreen,
   BankAccountsScreen,
 } from '../../features/earnings/EarningsFlowScreens';
+import { riderApi } from '../../services/api';
 import { useRiderStore } from '../../store/useRiderStore';
 
 export default function BanksRoute() {
   const router = useRouter();
+  const token = useRiderStore((s) => s.token);
   const bankAccounts = useRiderStore((s) => s.bankAccounts);
   const bankOptions = useRiderStore((s) => s.bankOptions);
   const selectedBankId = useRiderStore((s) => s.selectedBankId);
   const selectBank = useRiderStore((s) => s.selectBank);
   const saveBankToServer = useRiderStore((s) => s.saveBankToServer);
+  const deleteBankFromServer = useRiderStore((s) => s.deleteBankFromServer);
+  const setDefaultBankOnServer = useRiderStore((s) => s.setDefaultBankOnServer);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -23,6 +27,14 @@ export default function BanksRoute() {
         banks={bankOptions}
         loading={saving}
         onBack={() => setAdding(false)}
+        onResolveAccount={
+          token
+            ? async (bankCode, accountNumber) => {
+                const res = await riderApi.resolveBankAccount(token, bankCode, accountNumber);
+                return res.accountName || null;
+              }
+            : undefined
+        }
         onSave={async (bank) => {
           setSaving(true);
           try {
@@ -51,6 +63,32 @@ export default function BanksRoute() {
       onSelect={(acc) => {
         selectBank(acc.id);
         router.back();
+      }}
+      onSetDefault={(acc) => {
+        void setDefaultBankOnServer(acc.id).catch((e: unknown) => {
+          Alert.alert('Bank Error', e instanceof Error ? e.message : 'Unable to set default bank');
+        });
+      }}
+      onDelete={(acc) => {
+        Alert.alert(
+          'Delete Bank Account',
+          `Remove ${acc.bankName} (${acc.accountNumber})?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Delete',
+              style: 'destructive',
+              onPress: () => {
+                void deleteBankFromServer(acc.id).catch((e: unknown) => {
+                  Alert.alert(
+                    'Bank Error',
+                    e instanceof Error ? e.message : 'Unable to delete bank'
+                  );
+                });
+              },
+            },
+          ]
+        );
       }}
       onAddNew={() => setAdding(true)}
     />

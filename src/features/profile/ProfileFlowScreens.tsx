@@ -49,7 +49,7 @@ export function PersonalProfileScreen({
 
   const handleSave = async () => {
     if (!token) {
-      setEditing(false);
+      Alert.alert('Sign In Required', 'Please sign in again to update your personal details.');
       return;
     }
     const cleanEmail = email.trim();
@@ -151,7 +151,7 @@ export function VehicleProfileScreen({
 
   const handleSave = async () => {
     if (!token) {
-      setEditing(false);
+      Alert.alert('Sign In Required', 'Please sign in again to update your vehicle details.');
       return;
     }
     setSaving(true);
@@ -353,7 +353,7 @@ export function ChangePasswordScreen({
       return;
     }
     if (!token) {
-      Alert.alert('Updated', 'Your password has been updated.', [{ text: 'OK', onPress: onBack }]);
+      Alert.alert('Sign In Required', 'Please sign in again to change your password.');
       return;
     }
     setLoading(true);
@@ -446,7 +446,7 @@ export function ContactSupportScreen({
       return;
     }
     if (!token) {
-      onSubmitted(cleanSub);
+      Alert.alert('Sign In Required', 'Please sign in again to submit a support ticket.');
       return;
     }
     setLoading(true);
