@@ -323,9 +323,10 @@ export const riderApi = {
   },
 
   resolveBankAccount(token: string, bankCode: string, accountNumber: string) {
-    return apiFetch<{ accountName: string; accountNumber?: string; bankCode?: string }>(
-      '/rider/banks/resolve',
-      { method: 'POST', body: JSON.stringify({ bankCode, accountNumber }) },
+    const params = new URLSearchParams({ bankCode, accountNumber });
+    return apiFetch<{ accountName: string | null; accountNumber?: string; bankCode?: string }>(
+      `/rider/banks/resolve?${params.toString()}`,
+      { method: 'GET' },
       token
     );
   },
