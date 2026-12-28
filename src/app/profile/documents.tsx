@@ -14,11 +14,13 @@ export default function DocumentsProfileRoute() {
   const refreshData = useRiderStore((s) => s.refreshData);
 
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [docs, setDocs] = useState<KycDraft['documents']>({});
 
   if (uploading) {
     return (
       <DocumentVerifyScreen
+        loading={submitting}
         draft={{
           firstName: '',
           lastName: '',
@@ -35,7 +37,8 @@ export default function DocumentsProfileRoute() {
         onChange={(patch) => setDocs(patch.documents || {})}
         onBack={() => setUploading(false)}
         onNext={async () => {
-          if (!token) return;
+          if (!token || submitting) return;
+          setSubmitting(true);
           try {
             const payload = await uploadKycDocumentsMap(token, docs || {});
             if (Object.keys(payload).length === 0) {
@@ -48,6 +51,8 @@ export default function DocumentsProfileRoute() {
             Alert.alert('Submitted', 'Documents uploaded for verification.');
           } catch (e: unknown) {
             Alert.alert('Upload Failed', e instanceof Error ? e.message : 'Could not upload KYC.');
+          } finally {
+            setSubmitting(false);
           }
         }}
       />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatNaira } from '../../services/api';
 import { DEFAULT_LAGOS_HUB } from '../../services/mapbox';
 import { DeliveryMapView } from '../../shared/components';
@@ -10,6 +10,7 @@ interface HomeScreenProps {
   user: RiderUser | null;
   profile: RiderProfile | null;
   deliveries: DeliveryAssignment[];
+  togglingAvailability?: boolean;
   onToggleOnline: (next: boolean) => void;
   onSelectDelivery: (delivery: DeliveryAssignment) => void;
   onOpenDeliveries: () => void;
@@ -19,6 +20,7 @@ export function HomeScreen({
   user,
   profile,
   deliveries,
+  togglingAvailability = false,
   onToggleOnline,
   onSelectDelivery,
   onOpenDeliveries,
@@ -58,13 +60,18 @@ export function HomeScreen({
             {profile?.vehicleType || 'motorcycle'} • {profile?.plateNumber || 'No plate'}
           </Text>
         </View>
-        <Switch
-          value={Boolean(profile?.isOnline)}
-          onValueChange={onToggleOnline}
-          disabled={!isApproved}
-          trackColor={{ false: '#333', true: '#94C83D' }}
-          thumbColor="#FFFFFF"
-        />
+        <View style={styles.switchWrap}>
+          {togglingAvailability ? (
+            <ActivityIndicator size="small" color="#94C83D" />
+          ) : null}
+          <Switch
+            value={Boolean(profile?.isOnline)}
+            onValueChange={onToggleOnline}
+            disabled={!isApproved || togglingAvailability}
+            trackColor={{ false: '#333', true: '#94C83D' }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
       </View>
 
       {!isApproved && (
@@ -149,6 +156,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   darkLabel: { color: '#A3A3A3', fontSize: 11, fontWeight: '600' },
   darkTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 2 },
   darkSub: { color: '#94C83D', fontSize: 11, fontWeight: '600', marginTop: 4, textTransform: 'capitalize' },

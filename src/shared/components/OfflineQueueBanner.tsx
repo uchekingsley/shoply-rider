@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { THEME } from '../theme';
 
 export function OfflineQueueBanner({
@@ -28,7 +28,12 @@ export function OfflineQueueBanner({
         <Text style={styles.title}>{queuedCount} offline action(s) pending</Text>
         <Text style={styles.sub}>Will auto-sync when connection stabilizes.</Text>
       </View>
-      <TouchableOpacity onPress={() => void handlePress()} style={styles.btn} disabled={syncing}>
+      <TouchableOpacity
+        onPress={() => void handlePress()}
+        style={[styles.btn, syncing && styles.btnDisabled]}
+        disabled={syncing}
+      >
+        {syncing ? <ActivityIndicator size="small" color={THEME.colors.obsidian} /> : null}
         <Text style={styles.btnText}>{syncing ? 'Syncing...' : 'Retry'}</Text>
       </TouchableOpacity>
     </View>
@@ -53,7 +58,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: THEME.radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
+  btnDisabled: { opacity: 0.65 },
   btnText: { color: THEME.colors.obsidian, fontSize: 11, fontWeight: '800' },
 });
 

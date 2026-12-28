@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  SafeAreaView,
+  ActivityIndicator,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton, HeaderBar, StatusBadge, SurfaceCard } from '../../shared/components';
 import { THEME } from '../../shared/theme';
 import { formatNaira } from '../../services/api';
@@ -17,6 +18,7 @@ interface NotificationsScreenProps {
   notifications?: AppNotification[];
   unreadCount?: number;
   deliveries?: DeliveryAssignment[];
+  markingAll?: boolean;
   onMarkRead?: (notificationId: string) => void;
   onMarkAllRead?: () => void;
   onSelectDelivery?: (delivery: DeliveryAssignment) => void;
@@ -26,6 +28,7 @@ export function NotificationsScreen({
   notifications,
   unreadCount = 0,
   deliveries = [],
+  markingAll = false,
   onMarkRead,
   onMarkAllRead,
   onSelectDelivery,
@@ -40,8 +43,16 @@ export function NotificationsScreen({
       <View style={styles.headerRow}>
         <Text style={styles.pageTitle}>Alerts &amp; Updates</Text>
         {useBackendNotifications && computedUnread > 0 && onMarkAllRead ? (
-          <TouchableOpacity onPress={onMarkAllRead}>
-            <Text style={styles.markAllText}>Mark all read</Text>
+          <TouchableOpacity
+            onPress={onMarkAllRead}
+            disabled={markingAll}
+            style={markingAll ? styles.markAllDisabled : undefined}
+          >
+            {markingAll ? (
+              <ActivityIndicator size="small" color={THEME.colors.obsidian} />
+            ) : (
+              <Text style={styles.markAllText}>Mark all read</Text>
+            )}
           </TouchableOpacity>
         ) : null}
       </View>
@@ -154,6 +165,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   pageTitle: { fontSize: 22, fontWeight: '800', color: THEME.colors.obsidian },
   markAllText: { fontSize: 13, fontWeight: '700', color: THEME.colors.obsidian },
+  markAllDisabled: { opacity: 0.65 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   notifTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: THEME.colors.lime },

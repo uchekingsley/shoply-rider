@@ -20,6 +20,7 @@ export default function BanksRoute() {
   const setDefaultBankOnServer = useRiderStore((s) => s.setDefaultBankOnServer);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [busyBankId, setBusyBankId] = useState<string | null>(null);
 
   if (adding) {
     return (
@@ -59,15 +60,22 @@ export default function BanksRoute() {
     <BankAccountsScreen
       accounts={bankAccounts}
       selectedId={selectedBankId ?? undefined}
+      busyBankId={busyBankId}
       onBack={() => router.back()}
       onSelect={(acc) => {
         selectBank(acc.id);
         router.back();
       }}
       onSetDefault={(acc) => {
-        void setDefaultBankOnServer(acc.id).catch((e: unknown) => {
-          Alert.alert('Bank Error', e instanceof Error ? e.message : 'Unable to set default bank');
-        });
+        if (busyBankId) return;
+        setBusyBankId(acc.id);
+        void setDefaultBankOnServer(acc.id)
+          .catch((e: unknown) => {
+            Alert.alert('Bank Error', e instanceof Error ? e.message : 'Unable to set default bank');
+          })
+          .finally(() => {
+            setBusyBankId(null);
+          });
       }}
       onDelete={(acc) => {
         Alert.alert(
@@ -79,12 +87,18 @@ export default function BanksRoute() {
               text: 'Delete',
               style: 'destructive',
               onPress: () => {
-                void deleteBankFromServer(acc.id).catch((e: unknown) => {
-                  Alert.alert(
-                    'Bank Error',
-                    e instanceof Error ? e.message : 'Unable to delete bank'
-                  );
-                });
+                if (busyBankId) return;
+                setBusyBankId(acc.id);
+                void deleteBankFromServer(acc.id)
+                  .catch((e: unknown) => {
+                    Alert.alert(
+                      'Bank Error',
+                      e instanceof Error ? e.message : 'Unable to delete bank'
+                    );
+                  })
+                  .finally(() => {
+                    setBusyBankId(null);
+                  });
               },
             },
           ]
