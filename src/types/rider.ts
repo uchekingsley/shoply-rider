@@ -79,10 +79,16 @@ export interface RiderPayoutRecord {
   bankAccountId?: string | null;
   bankName?: string | null;
   accountNumber?: string | null;
+  accountNumberLast4?: string | null;
   amount: number;
   fee: number;
-  status: 'processing' | 'success' | 'failed' | 'reversed';
+  netAmount?: number;
+  status: 'requested' | 'processing' | 'success' | 'failed' | 'reversed' | 'rejected';
   reference: string;
+  providerStatus?: string | null;
+  rejectionReason?: string | null;
+  failureReason?: string | null;
+  processedAt?: string | null;
   createdAt: string;
 }
 

@@ -12,6 +12,7 @@ export default function WithdrawRoute() {
   const router = useRouter();
   const profile = useRiderStore((s) => s.profile);
   const walletBalance = useRiderStore((s) => s.walletBalance);
+  const remainingDailyLimit = useRiderStore((s) => s.remainingDailyLimit);
   const withdrawnAmount = useRiderStore((s) => s.withdrawnAmount);
   const bankAccounts = useRiderStore((s) => s.bankAccounts);
   const selectedBankId = useRiderStore((s) => s.selectedBankId);
@@ -26,13 +27,15 @@ export default function WithdrawRoute() {
   const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form');
   const [amount, setAmount] = useState(0);
   const [reference, setReference] = useState('');
+  // Stable per-attempt idempotency key so retries never create duplicate withdrawals
+  const [attemptKey, setAttemptKey] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
-    if (!selectedBank) return;
+    if (!selectedBank || loading) return;
     setLoading(true);
     try {
-      const ref = await withdrawFromServer(amount, selectedBank.id);
+      const ref = await withdrawFromServer(amount, selectedBank.id, attemptKey);
       setReference(ref);
       setStep('done');
     } catch (e: unknown) {
@@ -68,11 +71,13 @@ export default function WithdrawRoute() {
   return (
     <WithdrawalScreen
       availableBalance={availableBalance}
+      remainingDailyLimit={remainingDailyLimit}
       selectedBank={selectedBank}
       onBack={() => router.back()}
       onSelectBank={() => router.push('/earnings/banks')}
       onContinue={(amt) => {
         setAmount(amt);
+        setAttemptKey(`wd-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
         setStep('confirm');
       }}
     />

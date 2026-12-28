@@ -34,6 +34,17 @@ export function formatNaira(amount: number): string {
   return `₦${Number(amount || 0).toLocaleString('en-NG')}`;
 }
 
+export const MIN_WITHDRAWAL_NGN = 500;
+export const DAILY_WITHDRAWAL_LIMIT_NGN = 50000;
+
+/** Mirrors backend Paystack transfer fee tiers covered by the rider. */
+export function calculatePaystackTransferFee(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  if (amount <= 5000) return 10;
+  if (amount <= 50000) return 25;
+  return 50;
+}
+
 async function apiFetch<T>(
   path: string,
   options: RequestInit & { timeoutMs?: number } = {},
@@ -280,11 +291,24 @@ export const riderApi = {
 
   getWallet(token: string) {
     return apiFetch<{
+      currency?: string;
       walletBalance: number;
+      availableBalance?: number;
       totalEarnings: number;
+      pendingEarnings?: number;
+      reservedWithdrawals?: number;
+      remainingDailyLimit?: number;
       transactions: WalletTransactionRecord[];
       payouts: RiderPayoutRecord[];
     }>('/rider/wallet', {}, token);
+  },
+
+  requestBankChangeOtp(token: string, action: 'add_bank' | 'set_default' = 'add_bank') {
+    return apiFetch<{ sent: boolean; action: string; message: string }>(
+      '/rider/banks/request-otp',
+      { method: 'POST', body: JSON.stringify({ action }) },
+      token
+    );
   },
 
   listSupportedBanks(token: string) {
@@ -297,7 +321,13 @@ export const riderApi = {
 
   addRiderBank(
     token: string,
-    payload: { bankCode: string; bankName: string; accountNumber: string; accountName?: string }
+    payload: {
+      bankCode: string;
+      bankName: string;
+      accountNumber: string;
+      accountName?: string;
+      otpCode?: string;
+    }
   ) {
     return apiFetch<{ bankAccount: RiderBankRecord }>(
       '/rider/banks',
@@ -314,10 +344,13 @@ export const riderApi = {
     );
   },
 
-  setDefaultBank(token: string, bankId: string) {
+  setDefaultBank(token: string, bankId: string, otpCode?: string) {
     return apiFetch<{ bankAccount: RiderBankRecord }>(
       `/rider/banks/${bankId}/default`,
-      { method: 'PATCH' },
+      {
+        method: 'PATCH',
+        ...(otpCode ? { body: JSON.stringify({ otpCode }) } : {}),
+      },
       token
     );
   },
