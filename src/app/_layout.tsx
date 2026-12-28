@@ -93,7 +93,7 @@ export default function RootLayout() {
     }
 
     if (status === 'pending' || status === 'rejected') {
-      if (inAuthGroup && authLeaf !== 'verification-pending') {
+      if ((inAuthGroup || segs.length === 0) && authLeaf !== 'verification-pending') {
         router.replace('/(auth)/verification-pending');
       }
       return;

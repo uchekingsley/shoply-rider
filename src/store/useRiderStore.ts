@@ -102,10 +102,17 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
     lastTicketSubject: '',
 
     bootstrapSession: async () => {
-      const [storedToken, queued] = await Promise.all([
-        getSecureItem(TOKEN_KEY),
-        getOfflineQueue(),
-      ]);
+      let storedToken: string | null = null;
+      let queued: OfflineAction[] = [];
+      try {
+        [storedToken, queued] = await Promise.all([
+          getSecureItem(TOKEN_KEY),
+          getOfflineQueue(),
+        ]);
+      } catch {
+        set({ hydrated: true, queuedActions: [] });
+        return;
+      }
       if (!storedToken) {
         set({ hydrated: true, queuedActions: queued });
         return;
