@@ -76,6 +76,15 @@ export default function DeliveryFlowRoute() {
     }
   }, [delivery, token, id, upsertDelivery]);
 
+  useEffect(() => {
+    if (!delivery) return;
+    if (delivery.status === 'returning_to_hub' && stage !== 'return_to_hub' && stage !== 'hub_returned') {
+      setStage('return_to_hub');
+    } else if (delivery.status === 'returned_to_hub' && stage !== 'hub_returned') {
+      setStage('hub_returned');
+    }
+  }, [delivery?.status, stage]);
+
   if (!delivery) {
     return (
       <StateResultView

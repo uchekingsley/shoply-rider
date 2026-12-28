@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
 import { formatNaira, riderApi } from '../../services/api';
 import { getDeliveryDisplay } from '../../features/deliveries/ActiveDeliveryScreens';
 import { ActionButton } from './ActionButton';
@@ -13,12 +13,22 @@ interface IncomingOfferModalProps {
   onAccepted: (updated: DeliveryAssignment) => void;
   onDeclined: (updated: DeliveryAssignment) => void;
   onDismiss: () => void;
+  onStale?: () => void;
+}
+
+export function parseUtcTimestamp(value?: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  // Treat naive ISO strings from backend as UTC so UTC+1 (Nigeria) doesn't shift expiry by 1 hour
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(trimmed);
+  const normalized = hasTz ? trimmed : `${trimmed}Z`;
+  const ms = new Date(normalized).getTime();
+  return Number.isFinite(ms) ? ms : null;
 }
 
 function computeRemainingSeconds(expiresAt?: string | null): number {
-  if (!expiresAt) return 45;
-  const target = new Date(expiresAt).getTime();
-  if (!Number.isFinite(target)) return 45;
+  const target = parseUtcTimestamp(expiresAt);
+  if (target === null) return 45;
   return Math.max(0, Math.ceil((target - Date.now()) / 1000));
 }
 
@@ -28,6 +38,7 @@ export function IncomingOfferModal({
   onAccepted,
   onDeclined,
   onDismiss,
+  onStale,
 }: IncomingOfferModalProps) {
   const [secondsLeft, setSecondsLeft] = useState(() =>
     computeRemainingSeconds(delivery?.expiresAt)
@@ -62,6 +73,7 @@ export function IncomingOfferModal({
   const info = getDeliveryDisplay(delivery);
 
   const handleAction = async (kind: 'accept' | 'reject') => {
+    if (loading) return;
     setLoading(true);
     try {
       const res =
@@ -73,22 +85,39 @@ export function IncomingOfferModal({
       } else {
         onDeclined(res.delivery);
       }
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : `Unable to ${kind} delivery offer. Please try again.`;
+      const isStale = /expired|state|not found/i.test(message);
+      Alert.alert(kind === 'accept' ? 'Cannot Accept Order' : 'Cannot Decline Order', message);
+      if (isStale) {
+        onDismiss();
+        onStale?.();
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  const isExpired = Boolean(delivery.expiresAt) && secondsLeft <= 0;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onDismiss}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.topRow}>
-            <Text style={styles.badge}>NEW DISPATCH OFFER</Text>
+            <Text style={styles.badge}>
+              {isExpired ? 'OFFER EXPIRED' : 'NEW DISPATCH OFFER'}
+            </Text>
             <Text style={styles.timer}>{secondsLeft}s</Text>
           </View>
 
           <Text style={styles.payout}>{formatNaira(info.payout)}</Text>
-          <Text style={styles.orderMeta}>Order #{info.orderNumber} • {info.itemsCount} item(s)</Text>
+          <Text style={styles.orderMeta}>
+            Order #{info.orderNumber} • {info.itemsCount} item(s)
+          </Text>
 
           <SurfaceCard label="PICKUP">
             <Text style={styles.placeTitle}>{info.pickupName}</Text>
@@ -109,10 +138,11 @@ export function IncomingOfferModal({
               disabled={loading}
             />
             <ActionButton
-              title="Accept Offer"
+              title={isExpired ? 'Expired' : 'Accept Offer'}
               style={styles.flex2}
               onPress={() => void handleAction('accept')}
               loading={loading}
+              disabled={loading || isExpired}
             />
           </View>
         </View>
@@ -153,4 +183,3 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   flex2: { flex: 2 },
 });
-
