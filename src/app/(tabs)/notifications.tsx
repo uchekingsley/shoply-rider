@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   NotificationDetailsScreen,
@@ -9,7 +10,10 @@ import type { DeliveryAssignment } from '../../types/rider';
 
 export default function NotificationsTabRoute() {
   const router = useRouter();
-  const deliveries = useRiderStore((s) => s.deliveries);
+  const notifications = useRiderStore((s) => s.notifications);
+  const unreadCount = useRiderStore((s) => s.unreadCount);
+  const markNotificationRead = useRiderStore((s) => s.markNotificationRead);
+  const markAllNotificationsRead = useRiderStore((s) => s.markAllNotificationsRead);
   const [selected, setSelected] = useState<DeliveryAssignment | null>(null);
 
   if (selected) {
@@ -28,8 +32,24 @@ export default function NotificationsTabRoute() {
 
   return (
     <NotificationsScreen
-      deliveries={deliveries}
-      onSelectDelivery={setSelected}
+      notifications={notifications}
+      unreadCount={unreadCount}
+      onMarkRead={(id) => {
+        void markNotificationRead(id).catch((err) => {
+          Alert.alert(
+            'Error',
+            err instanceof Error ? err.message : 'Unable to mark notification as read.'
+          );
+        });
+      }}
+      onMarkAllRead={() => {
+        void markAllNotificationsRead().catch((err) => {
+          Alert.alert(
+            'Error',
+            err instanceof Error ? err.message : 'Unable to mark notifications as read.'
+          );
+        });
+      }}
     />
   );
 }

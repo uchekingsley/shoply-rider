@@ -1,24 +1,81 @@
 import React from 'react';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import {
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ActionButton, HeaderBar, StatusBadge, SurfaceCard } from '../../shared/components';
 import { THEME } from '../../shared/theme';
 import { formatNaira } from '../../services/api';
-import type { DeliveryAssignment } from '../../types/rider';
+import type { AppNotification, DeliveryAssignment } from '../../types/rider';
 
 interface NotificationsScreenProps {
-  deliveries: DeliveryAssignment[];
+  notifications?: AppNotification[];
+  unreadCount?: number;
+  deliveries?: DeliveryAssignment[];
+  onMarkRead?: (notificationId: string) => void;
+  onMarkAllRead?: () => void;
   onSelectDelivery?: (delivery: DeliveryAssignment) => void;
 }
 
 export function NotificationsScreen({
-  deliveries,
+  notifications,
+  unreadCount = 0,
+  deliveries = [],
+  onMarkRead,
+  onMarkAllRead,
   onSelectDelivery,
 }: NotificationsScreenProps) {
+  const useBackendNotifications = notifications !== undefined;
+  const computedUnread = useBackendNotifications
+    ? unreadCount || notifications.filter((n) => !n.isRead).length
+    : 0;
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <Text style={styles.pageTitle}>Alerts &amp; Updates</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.pageTitle}>Alerts &amp; Updates</Text>
+        {useBackendNotifications && computedUnread > 0 && onMarkAllRead ? (
+          <TouchableOpacity onPress={onMarkAllRead}>
+            <Text style={styles.markAllText}>Mark all read</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
-      {deliveries.length === 0 ? (
+      {useBackendNotifications ? (
+        notifications.length === 0 ? (
+          <SurfaceCard>
+            <Text style={styles.title}>All caught up</Text>
+            <Text style={styles.sub}>
+              New dispatch assignments and payout alerts will appear here.
+            </Text>
+          </SurfaceCard>
+        ) : (
+          notifications.map((n) => (
+            <SurfaceCard
+              key={n.id}
+              active={!n.isRead}
+              onPress={
+                !n.isRead && onMarkRead ? () => onMarkRead(n.id) : undefined
+              }
+            >
+              <View style={styles.rowBetween}>
+                <View style={styles.notifTitleWrap}>
+                  {!n.isRead ? <View style={styles.unreadDot} /> : null}
+                  <Text style={styles.title}>{n.title}</Text>
+                </View>
+                <Text style={styles.categoryTag}>{n.category}</Text>
+              </View>
+              <Text style={styles.messageText}>{n.message}</Text>
+              <Text style={styles.sub}>{new Date(n.createdAt).toLocaleString()}</Text>
+            </SurfaceCard>
+          ))
+        )
+      ) : deliveries.length === 0 ? (
         <SurfaceCard>
           <Text style={styles.title}>All caught up</Text>
           <Text style={styles.sub}>
@@ -94,8 +151,14 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: THEME.colors.bg },
   root: { flex: 1, backgroundColor: THEME.colors.bg },
   content: { padding: THEME.spacing.lg, gap: THEME.spacing.md, paddingBottom: 24 },
-  pageTitle: { fontSize: 22, fontWeight: '800', color: THEME.colors.obsidian, marginBottom: 4 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  pageTitle: { fontSize: 22, fontWeight: '800', color: THEME.colors.obsidian },
+  markAllText: { fontSize: 13, fontWeight: '700', color: THEME.colors.obsidian },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  notifTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: THEME.colors.lime },
+  categoryTag: { fontSize: 10, fontWeight: '800', color: THEME.colors.muted, textTransform: 'uppercase' },
+  messageText: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: 4, lineHeight: 18 },
   title: { fontSize: 14, fontWeight: '700', color: THEME.colors.obsidian, flex: 1 },
   sub: { fontSize: 12, color: THEME.colors.muted, marginTop: 4 },
   darkTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },

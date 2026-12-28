@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   SafeAreaView,
   ScrollView,
@@ -209,12 +210,16 @@ export function BankAccountsScreen({
   selectedId,
   onBack,
   onSelect,
+  onSetDefault,
+  onDelete,
   onAddNew,
 }: {
   accounts: BankAccount[];
   selectedId?: string;
   onBack: () => void;
   onSelect: (acc: BankAccount) => void;
+  onSetDefault?: (acc: BankAccount) => void;
+  onDelete?: (acc: BankAccount) => void;
   onAddNew: () => void;
 }) {
   return (
@@ -229,10 +234,39 @@ export function BankAccountsScreen({
         ) : (
           accounts.map((acc) => (
             <SurfaceCard key={acc.id} active={selectedId === acc.id} onPress={() => onSelect(acc)}>
-              <Text style={styles.txTitle}>{acc.bankName}</Text>
-              <Text style={styles.txDate}>
-                {acc.accountNumber} • {acc.accountName}
-              </Text>
+              <View style={styles.bankHeaderRow}>
+                <View style={styles.flex1}>
+                  <Text style={styles.txTitle}>{acc.bankName}</Text>
+                  <Text style={styles.txDate}>
+                    {acc.accountNumber} • {acc.accountName}
+                  </Text>
+                </View>
+                {acc.isDefault ? (
+                  <View style={styles.defaultBadge}>
+                    <Text style={styles.defaultBadgeText}>Default</Text>
+                  </View>
+                ) : null}
+              </View>
+              {(onSetDefault && !acc.isDefault) || onDelete ? (
+                <View style={styles.bankActionRow}>
+                  {onSetDefault && !acc.isDefault ? (
+                    <TouchableOpacity
+                      style={styles.bankActionBtn}
+                      onPress={() => onSetDefault(acc)}
+                    >
+                      <Text style={styles.bankActionText}>Set Default</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {onDelete ? (
+                    <TouchableOpacity
+                      style={[styles.bankActionBtn, styles.bankDeleteBtn]}
+                      onPress={() => onDelete(acc)}
+                    >
+                      <Text style={styles.bankDeleteText}>Delete</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
             </SurfaceCard>
           ))
         )}
@@ -249,17 +283,52 @@ export function AddBankAccountScreen({
   banks,
   loading = false,
   onBack,
+  onResolveAccount,
   onSave,
 }: {
   banks?: { name: string; code: string }[];
   loading?: boolean;
   onBack: () => void;
+  onResolveAccount?: (bankCode: string, accountNumber: string) => Promise<string | null>;
   onSave: (acc: BankAccount) => void | Promise<void>;
 }) {
   const [bankCode, setBankCode] = useState(banks?.[0]?.code || '058');
   const [bankName, setBankName] = useState(banks?.[0]?.name || '');
+  const [bankSearch, setBankSearch] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
+  const [resolving, setResolving] = useState(false);
+
+  const filteredBanks = (banks || []).filter((b) => {
+    const q = bankSearch.trim().toLowerCase();
+    if (!q) return true;
+    return b.name.toLowerCase().includes(q) || b.code.toLowerCase().includes(q);
+  });
+
+  useEffect(() => {
+    if (!onResolveAccount) return;
+    const cleanNum = accountNumber.trim();
+    if (!/^\d{10}$/.test(cleanNum) || !bankCode.trim()) return;
+
+    let active = true;
+    setResolving(true);
+    void onResolveAccount(bankCode.trim(), cleanNum)
+      .then((resolved) => {
+        if (active && resolved) {
+          setAccountName(resolved);
+        }
+      })
+      .catch(() => {
+        // Leave manual entry available if lookup fails.
+      })
+      .finally(() => {
+        if (active) setResolving(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bankCode, accountNumber, onResolveAccount]);
 
   const handleSave = () => {
     if (!bankName.trim() || accountNumber.trim().length < 10 || !accountName.trim()) {
@@ -284,31 +353,42 @@ export function AddBankAccountScreen({
       <HeaderBar title="Add Bank Account" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {banks && banks.length > 0 ? (
-          <SurfaceCard label="POPULAR NIGERIAN BANKS">
-            <View style={styles.bankChipWrap}>
-              {banks.slice(0, 6).map((b) => (
-                <TouchableOpacity
-                  key={b.code}
-                  style={[
-                    styles.filterPill,
-                    bankCode === b.code && styles.filterPillActive,
-                  ]}
-                  onPress={() => {
-                    setBankCode(b.code);
-                    setBankName(b.name);
-                  }}
-                >
-                  <Text
+          <SurfaceCard label="NIGERIAN BANKS" style={styles.formGap}>
+            <FormField
+              label="Filter Banks"
+              value={bankSearch}
+              onChangeText={setBankSearch}
+              placeholder="Search banks..."
+            />
+            <ScrollView style={styles.bankListScroll} nestedScrollEnabled>
+              <View style={styles.bankChipWrap}>
+                {filteredBanks.map((b) => (
+                  <TouchableOpacity
+                    key={b.code}
                     style={[
-                      styles.filterText,
-                      bankCode === b.code && styles.filterTextActive,
+                      styles.filterPill,
+                      bankCode === b.code && styles.filterPillActive,
                     ]}
+                    onPress={() => {
+                      setBankCode(b.code);
+                      setBankName(b.name);
+                    }}
                   >
-                    {b.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.filterText,
+                        bankCode === b.code && styles.filterTextActive,
+                      ]}
+                    >
+                      {b.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                {filteredBanks.length === 0 ? (
+                  <Text style={styles.txDate}>No matching banks.</Text>
+                ) : null}
+              </View>
+            </ScrollView>
           </SurfaceCard>
         ) : null}
         <SurfaceCard style={styles.formGap}>
@@ -321,11 +401,17 @@ export function AddBankAccountScreen({
           <FormField
             label="Account Number"
             value={accountNumber}
-            onChangeText={setAccountNumber}
+            onChangeText={(v) => setAccountNumber(v.replace(/\D/g, '').slice(0, 10))}
             keyboardType="number-pad"
             maxLength={10}
             placeholder="0123456789"
           />
+          {resolving ? (
+            <View style={styles.resolvingRow}>
+              <ActivityIndicator size="small" color={THEME.colors.obsidian} />
+              <Text style={styles.txDate}>Verifying account name...</Text>
+            </View>
+          ) : null}
           <FormField
             label="Account Name"
             value={accountName}
@@ -428,6 +514,29 @@ const styles = StyleSheet.create({
   txAmount: { fontSize: 15, fontWeight: '800', color: THEME.colors.success },
   txAmountOut: { color: THEME.colors.danger },
   bankChipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bankListScroll: { maxHeight: 160 },
+  bankHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  flex1: { flex: 1 },
+  defaultBadge: {
+    backgroundColor: THEME.colors.lime,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: THEME.radius.pill,
+  },
+  defaultBadgeText: { fontSize: 10, fontWeight: '800', color: THEME.colors.obsidian },
+  bankActionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  bankActionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: THEME.radius.sm,
+    backgroundColor: THEME.colors.bg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  bankActionText: { fontSize: 12, fontWeight: '700', color: THEME.colors.obsidian },
+  bankDeleteBtn: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
+  bankDeleteText: { fontSize: 12, fontWeight: '700', color: THEME.colors.danger },
+  resolvingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   formGap: { gap: THEME.spacing.md },
   detailRow: {
     flexDirection: 'row',

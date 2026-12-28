@@ -15,6 +15,13 @@ interface IncomingOfferModalProps {
   onDismiss: () => void;
 }
 
+function computeRemainingSeconds(expiresAt?: string | null): number {
+  if (!expiresAt) return 45;
+  const target = new Date(expiresAt).getTime();
+  if (!Number.isFinite(target)) return 45;
+  return Math.max(0, Math.ceil((target - Date.now()) / 1000));
+}
+
 export function IncomingOfferModal({
   delivery,
   token,
@@ -22,23 +29,33 @@ export function IncomingOfferModal({
   onDeclined,
   onDismiss,
 }: IncomingOfferModalProps) {
-  const [secondsLeft, setSecondsLeft] = useState(45);
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    computeRemainingSeconds(delivery?.expiresAt)
+  );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!delivery) return;
-    setSecondsLeft(45);
+    setSecondsLeft(computeRemainingSeconds(delivery.expiresAt));
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
+      if (delivery.expiresAt) {
+        const next = computeRemainingSeconds(delivery.expiresAt);
+        setSecondsLeft(next);
+        if (next <= 0) {
           clearInterval(timer);
-          return 0;
         }
-        return prev - 1;
-      });
+      } else {
+        setSecondsLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
     }, 1000);
     return () => clearInterval(timer);
-  }, [delivery?.id]);
+  }, [delivery?.id, delivery?.expiresAt]);
 
   if (!delivery || !token) return null;
 

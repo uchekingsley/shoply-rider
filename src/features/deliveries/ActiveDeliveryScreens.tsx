@@ -54,8 +54,14 @@ export function getDeliveryDisplay(delivery: DeliveryAssignment) {
     orderNumber: delivery.orderId.slice(0, 8).toUpperCase(),
     payout: delivery.riderFee,
     orderTotal: delivery.order?.total ?? 0,
-    pickupName: 'Shoply Dispatch Hub',
-    pickupAddress: 'Plot 14, Admiralty Way, Lekki Phase 1, Lagos',
+    pickupName:
+      delivery.pickupName ||
+      delivery.order?.courierHub ||
+      'Shoply Express • Ikeja Dispatch Hub',
+    pickupAddress:
+      delivery.pickupAddress ||
+      delivery.order?.courierHub ||
+      'Ikeja Dispatch Hub, Lagos',
     customerName: addr?.fullName || 'Shoply Customer',
     customerPhone: addr?.phoneNumber || '',
     dropoffAddress,

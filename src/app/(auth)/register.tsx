@@ -54,7 +54,7 @@ export default function RegisterRoute() {
       <PersonalInfoScreen
         draft={draft}
         onChange={patchDraft}
-        onBack={() => setStep('otp')}
+        onBack={() => setStep('register')}
         onNext={() => setStep('vehicle')}
       />
     );
@@ -110,7 +110,7 @@ export default function RegisterRoute() {
       draft={draft}
       onChange={patchDraft}
       onBack={() => router.back()}
-      onNext={() => setStep('otp')}
+      onNext={() => setStep('personal')}
     />
   );
 }

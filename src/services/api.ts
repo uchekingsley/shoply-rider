@@ -1,4 +1,5 @@
 import type {
+  AppNotification,
   BankOption,
   DeliveryAssignment,
   RiderBankRecord,
@@ -143,6 +144,9 @@ export const riderApi = {
     password: string;
     vehicleType: string;
     plateNumber?: string;
+    vehicleModel?: string;
+    city?: string;
+    emergencyContact?: string;
   }) {
     return apiFetch<{
       accessToken: string;
@@ -302,6 +306,30 @@ export const riderApi = {
     );
   },
 
+  deleteBank(token: string, bankId: string) {
+    return apiFetch<{ deleted?: boolean; message?: string }>(
+      `/rider/banks/${bankId}`,
+      { method: 'DELETE' },
+      token
+    );
+  },
+
+  setDefaultBank(token: string, bankId: string) {
+    return apiFetch<{ bankAccount: RiderBankRecord }>(
+      `/rider/banks/${bankId}/default`,
+      { method: 'PATCH' },
+      token
+    );
+  },
+
+  resolveBankAccount(token: string, bankCode: string, accountNumber: string) {
+    return apiFetch<{ accountName: string; accountNumber?: string; bankCode?: string }>(
+      '/rider/banks/resolve',
+      { method: 'POST', body: JSON.stringify({ bankCode, accountNumber }) },
+      token
+    );
+  },
+
   withdraw(
     token: string,
     payload: { amount: number; bankAccountId: string },
@@ -365,7 +393,10 @@ export const riderApi = {
     );
   },
 
-  updateVehicle(token: string, payload: { vehicleType?: string; plateNumber?: string }) {
+  updateVehicle(
+    token: string,
+    payload: { vehicleType?: string; plateNumber?: string; vehicleModel?: string }
+  ) {
     return apiFetch<{ riderProfile: RiderProfile }>(
       '/rider/vehicle',
       { method: 'PATCH', body: JSON.stringify(payload) },
@@ -380,6 +411,32 @@ export const riderApi = {
     return apiFetch<{ ticket: { id: string; subject: string; status: string } }>(
       '/rider/support-tickets',
       { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+};
+
+export const notificationApi = {
+  listNotifications(token: string) {
+    return apiFetch<{ notifications: AppNotification[]; unreadCount: number }>(
+      '/notifications',
+      {},
+      token
+    );
+  },
+
+  markNotificationRead(token: string, notificationId: string) {
+    return apiFetch<{ notification: AppNotification }>(
+      `/notifications/${notificationId}/read`,
+      { method: 'PATCH' },
+      token
+    );
+  },
+
+  markAllNotificationsRead(token: string) {
+    return apiFetch<{ updated: boolean }>(
+      '/notifications/read-all',
+      { method: 'PATCH' },
       token
     );
   },
