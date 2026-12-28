@@ -42,12 +42,12 @@ stateDiagram-v2
 Implemented in [`src/features/deliveries/ActiveDeliveryScreens.tsx`](../src/features/deliveries/ActiveDeliveryScreens.tsx):
 
 1. `AssignmentDetailsScreen` — Shows payout, pickup/drop-off, items; **Accept** / **Decline**.
-2. `NavigationToPickupScreen` — Live Mapbox turn-by-turn route to `DEFAULT_LAGOS_HUB`.
+2. `NavigationToPickupScreen` — Live Mapbox route using `delivery.pickupName` / `delivery.pickupAddress` / `delivery.order?.courierHub` (fallback: **Shoply Express • Ikeja Dispatch Hub**).
 3. `ArrivedAtPickupScreen` — Pickup checklist and order number verification.
 4. `PickupConfirmationScreen` — Calls `updateStatus(..., 'picked_up')`.
-5. In-transit navigation — Calls `updateStatus(..., 'in_transit')` and tracks live GPS.
+5. In-transit navigation — Calls `updateStatus(..., 'in_transit')` (skipped automatically when `delivery.status === 'in_transit'`) and tracks live GPS.
 6. `CustomerArrivalScreen` — Handover instructions and button to enter PIN.
-7. `DeliveryPinScreen` — 4-digit customer PIN entry + optional POD photo upload → `completeDelivery`.
+7. `DeliveryPinScreen` — Strict 4-digit customer PIN entry (`maxLength={4}`, `/^\d{4}$/`) + optional POD photo upload → `completeDelivery`.
 8. `DeliverySuccessScreen` — Displays earned `riderFee`.
 9. `ReportIssueScreen` — Calls `reportIssue` with reason/note.
 
@@ -56,7 +56,7 @@ Implemented in [`src/features/deliveries/ActiveDeliveryScreens.tsx`](../src/feat
 - [`src/services/locationTracker.ts`](../src/services/locationTracker.ts) defines background task `SHOPLY_RIDER_BG_LOCATION` via `expo-task-manager`:
   - **Active delivery:** `timeInterval: 15000ms`, `distanceInterval: 30m`, `minSendMs: 12000ms`, `Location.Accuracy.High` (foreground).
   - **Idle / online:** `timeInterval: 60000ms`, `distanceInterval: 100m`, `minSendMs: 45000ms`, `Location.Accuracy.Balanced`.
-- [`src/store/useRiderStore.ts`](../src/store/useRiderStore.ts) supports flushing queued offline actions (`update_status` and `complete_delivery`) from [`src/shared/storage/offlineQueue.ts`](../src/shared/storage/offlineQueue.ts).
+- [`src/store/useRiderStore.ts`](../src/store/useRiderStore.ts) flushes queued offline actions (`update_status` and `complete_delivery`, preserving `podPhotoPath`) from [`src/shared/storage/offlineQueue.ts`](../src/shared/storage/offlineQueue.ts).
 
 ## Exact API Endpoints (`src/services/api.ts`)
 
@@ -73,19 +73,22 @@ All paths below are relative to `EXPO_PUBLIC_API_URL` (default: `https://shoply-
 | `POST` | `/auth/change-password` | `changePassword(token, currentPassword, newPassword)` | Yes |
 | `PATCH` | `/auth/me` | `updatePersonalProfile(token, payload)` | Yes |
 
-### Rider Profile, Availability & KYC
+### Rider Profile, Availability, Notifications & KYC
 
 | Method | Path | Function | Auth |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/rider/register` | `registerRider(payload)` | No |
+| `POST` | `/rider/register` | `registerRider(payload)` *(includes `city`, `emergencyContact`, `vehicleModel`)* | No |
 | `GET` | `/rider/me` | `getMe(token)` | Yes |
 | `PATCH` | `/rider/availability` | `toggleAvailability(token, isOnline)` | Yes |
 | `PATCH` | `/rider/location` | `updateLocation(token, lat, lng)` | Yes |
 | `POST` | `/rider/device-token` | `registerDeviceToken(token, expoPushToken)` | Yes |
 | `POST` | `/rider/uploads/sign` | `signUpload(token, { purpose, docType, contentType })` | Yes |
 | `PATCH` | `/rider/kyc` | `submitKyc(token, payload)` | Yes |
-| `PATCH` | `/rider/vehicle` | `updateVehicle(token, { vehicleType?, plateNumber? })` | Yes |
+| `PATCH` | `/rider/vehicle` | `updateVehicle(token, { vehicleType?, plateNumber?, vehicleModel? })` | Yes |
 | `POST` | `/rider/support-tickets` | `createSupportTicket(token, payload)` | Yes |
+| `GET` | `/notifications` | `notificationApi.listNotifications(token)` | Yes |
+| `PATCH` | `/notifications/:id/read` | `notificationApi.markNotificationRead(token, id)` | Yes |
+| `PATCH` | `/notifications/read-all` | `notificationApi.markAllNotificationsRead(token)` | Yes |
 
 ### Deliveries
 
@@ -103,53 +106,47 @@ All paths below are relative to `EXPO_PUBLIC_API_URL` (default: `https://shoply-
 
 | Method | Path | Function | Auth |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/rider/wallet` | `getWallet(token)` | Yes |
+| `GET` | `/rider/wallet` | `getWallet(token)` *(stores `walletBalance`, `totalEarnings`, `transactions`, and `payouts`)* | Yes |
 | `GET` | `/rider/banks/list` | `listSupportedBanks(token)` | Yes |
+| `GET` | `/rider/banks/resolve` | `resolveBankAccount(token, bankCode, accountNumber)` | Yes |
 | `GET` | `/rider/banks` | `listRiderBanks(token)` | Yes |
 | `POST` | `/rider/banks` | `addRiderBank(token, payload)` | Yes |
+| `PATCH` | `/rider/banks/:bankId/default` | `setDefaultBank(token, bankId)` | Yes |
+| `DELETE` | `/rider/banks/:bankId` | `deleteBank(token, bankId)` | Yes |
 | `POST` | `/rider/withdrawals` | `withdraw(token, { amount, bankAccountId }, idempotencyKey)` | Yes + `Idempotency-Key` header |
 
 ## KYC Onboarding Flow
 
 Implemented in [`src/features/kyc/KycScreens.tsx`](../src/features/kyc/KycScreens.tsx) and [`src/app/(auth)/register.tsx`](../src/app/(auth)/register.tsx):
 
-1. `RegisterScreen` — Collects first name, last name, email, phone number, and password.
-2. `PhoneVerifyScreen` — OTP input UI (**currently a stub**, see note below).
-3. `PersonalInfoScreen` — City and emergency contact.
-4. `VehicleInfoScreen` — Vehicle type, plate number, and vehicle model.
-5. `DocumentVerifyScreen` — Picks/captures four documents via [`src/services/mediaUpload.ts`](../src/services/mediaUpload.ts):
+1. `RegisterScreen` — Collects first name, last name, email, phone number, and password (advances directly to `PersonalInfoScreen`).
+2. `PersonalInfoScreen` — City and emergency contact.
+3. `VehicleInfoScreen` — Vehicle type (`motorcycle`, `bicycle`, `car`, `van`), plate number, and vehicle model.
+4. `DocumentVerifyScreen` — Picks/captures four documents via [`src/services/mediaUpload.ts`](../src/services/mediaUpload.ts):
    - `license` (`driversLicensePath`) — Library
    - `nin` (`idDocumentPath`) — Library
    - `insurance` (`vehicleInsurancePath`) — Library
    - `selfie` (`selfiePath`) — Camera
-6. `ReviewApplicationScreen`:
-   - Calls `POST /rider/register` to create the account and receive `accessToken`.
+5. `ReviewApplicationScreen`:
+   - Calls `POST /rider/register` with `city`, `emergencyContact`, and `vehicleModel` to create the account and receive `accessToken`.
    - Uploads each selected document to Supabase Storage via `POST /rider/uploads/sign` + `PUT <uploadUrl>`.
    - Calls `PATCH /rider/kyc` with the returned storage paths.
 
-`VerificationStatus` values in [`src/types/rider.ts`](../src/types/rider.ts): `'pending' | 'approved' | 'rejected' | 'suspended'`.
+`VerificationStatus` values in [`src/types/rider.ts`](../src/types/rider.ts): `'pending' | 'approved' | 'rejected' | 'suspended'`. Rejected/suspended riders see `profile.rejectionReason` on `AccountRestrictedScreen`.
 
-> **Known Stub — `PhoneVerifyScreen`:** In [`src/features/kyc/KycScreens.tsx`](../src/features/kyc/KycScreens.tsx), `PhoneVerifyScreen` renders a 4-digit OTP input, but pressing **Verify & Continue** invokes `onNext` directly without calling any backend OTP verification endpoint.
+> **Deferred Stub — `PhoneVerifyScreen`:** `PhoneVerifyScreen` remains in [`src/features/kyc/KycScreens.tsx`](../src/features/kyc/KycScreens.tsx) for future SMS OTP work, but is currently **skipped** in `src/app/(auth)/register.tsx` until backend phone OTP verification endpoints are added.
 
 ## Vehicle Types
 
-The ecosystem supports four vehicle types: **`motorcycle`**, **`bicycle`**, **`car`**, and **`van`**.
-
-| Screen / File | Options Exposed |
-| :--- | :--- |
-| `VehicleDetailsScreen` ([`src/features/profile/ProfileFlowScreens.tsx`](../src/features/profile/ProfileFlowScreens.tsx)) | `motorcycle`, `bicycle`, `car`, `van` |
-| `KycDraft` / `VehicleInfoScreen` ([`src/features/kyc/KycScreens.tsx`](../src/features/kyc/KycScreens.tsx)) | `motorcycle`, `bicycle`, `van` |
-| `AuthScreen` ([`src/features/auth/AuthScreen.tsx`](../src/features/auth/AuthScreen.tsx)) | `motorcycle`, `bicycle`, `van` |
+The ecosystem supports four vehicle types: **`motorcycle`**, **`bicycle`**, **`car`**, and **`van`** (exposed consistently across `VehicleDetailsScreen`, `VehicleInfoScreen`, and `AuthScreen`).
 
 ## Wallets & Withdrawals
 
-- Wallet data is fetched via `GET /rider/wallet`, returning `walletBalance`, `totalEarnings`, `transactions`, and `payouts`.
-- Supported banks come from `GET /rider/banks/list`; rider-saved banks are managed via `GET /rider/banks` and `POST /rider/banks`.
+- Wallet data is fetched via `GET /rider/wallet`, returning `walletBalance`, `totalEarnings`, `transactions`, and `payouts` (all stored in `useRiderStore`).
+- Supported banks come from `GET /rider/banks/list` (searchable full list, no 6-bank truncation); `AddBankAccountScreen` resolves account holder names live via `GET /rider/banks/resolve` once 10 digits are entered.
+- Saved bank accounts support **Set Default** (`PATCH /rider/banks/:id/default`) and **Delete** (`DELETE /rider/banks/:id`).
 - `WithdrawalScreen` enforces a minimum withdrawal of **₦500**, prevents exceeding `availableBalance`, and requires a selected bank account.
-- Withdrawals are triggered by `withdrawFromServer` in [`src/store/useRiderStore.ts`](../src/store/useRiderStore.ts), which generates a unique `Idempotency-Key` header per request:
-  ```ts
-  const idempotencyKey = `wd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  ```
-  This prevents duplicate debits if a request is retried on a flaky mobile network.
+- Withdrawals are triggered by `withdrawFromServer` in [`src/store/useRiderStore.ts`](../src/store/useRiderStore.ts) with an `Idempotency-Key` header.
+- Incoming delivery offer countdowns in `IncomingOfferModal` read `delivery.expiresAt` (falling back to `45s` if absent).
 - Transaction types (`WalletTransactionRecord['type']`): `'earning' | 'bonus' | 'deduction' | 'withdrawal' | 'refund'`.
 - Payout statuses (`RiderPayoutRecord['status']`): `'processing' | 'success' | 'failed' | 'reversed'`.
