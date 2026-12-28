@@ -658,6 +658,104 @@ export function IssueSubmittedScreen({
   );
 }
 
+// 11. ReturnToHubScreen
+export function ReturnToHubScreen({
+  delivery,
+  token,
+  onUpdated,
+  onBack,
+  onReturned,
+}: {
+  delivery: DeliveryAssignment;
+  token: string;
+  onUpdated: (d: DeliveryAssignment) => void;
+  onBack: () => void;
+  onReturned: () => void;
+}) {
+  const info = getDeliveryDisplay(delivery);
+  const [returnPin, setReturnPin] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleConfirm = async () => {
+    const pin = returnPin.trim();
+    if (!/^\d{4}$/.test(pin)) {
+      Alert.alert('Invalid PIN', 'Enter the 4-digit Hub Return PIN from dispatch staff.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await riderApi.confirmHubReturn(token, delivery.id, pin);
+      onUpdated(res.delivery);
+      onReturned();
+    } catch (e) {
+      Alert.alert(
+        'Handover Failed',
+        e instanceof Error ? e.message : 'Unable to confirm return at hub.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <HeaderBar title="Return to Hub" onBack={onBack} />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <SurfaceCard label="RETURN DESTINATION">
+          <Text style={styles.placeTitle}>{info.pickupName}</Text>
+          <Text style={styles.placeAddr}>{info.pickupAddress}</Text>
+          <Text style={[styles.mutedText, { marginTop: 8 }]}>
+            Bring Order #{info.orderNumber} back safely to the dispatch hub. Ask hub staff for the 4-digit Hub Return PIN upon physical handover.
+          </Text>
+        </SurfaceCard>
+
+        <SurfaceCard label="HUB RETURN VERIFICATION PIN">
+          <TextInput
+            style={styles.pinInput}
+            value={returnPin}
+            onChangeText={(v) => setReturnPin(v.replace(/\D/g, '').slice(0, 4))}
+            keyboardType="number-pad"
+            maxLength={4}
+            placeholder="0000"
+            placeholderTextColor={THEME.colors.muted}
+          />
+        </SurfaceCard>
+      </ScrollView>
+
+      <View style={styles.footerCol}>
+        <ActionButton
+          title="Confirm Dropped Off at Hub"
+          onPress={handleConfirm}
+          loading={loading}
+          disabled={loading || returnPin.trim().length !== 4}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+// 12. HubReturnConfirmedScreen
+export function HubReturnConfirmedScreen({
+  delivery,
+  onDone,
+}: {
+  delivery: DeliveryAssignment;
+  onDone: () => void;
+}) {
+  const info = getDeliveryDisplay(delivery);
+  return (
+    <StateResultView
+      variant="success"
+      icon="checkmark-circle"
+      title="Package Returned to Hub"
+      subtitle={`Order #${info.orderNumber} handover at ${info.pickupName} has been confirmed.`}
+      primaryLabel="Return to Dashboard"
+      onPrimary={onDone}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: THEME.colors.bg },
   scroll: { padding: THEME.spacing.lg, gap: THEME.spacing.md },

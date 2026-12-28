@@ -17,6 +17,16 @@ const STATUS_CONFIG: Record<AnyStatus, { label: string; bg: string; color: strin
     bg: THEME.colors.dangerSoft,
     color: THEME.colors.danger,
   },
+  returning_to_hub: {
+    label: 'Return to Hub',
+    bg: THEME.colors.warningSoft,
+    color: THEME.colors.warning,
+  },
+  returned_to_hub: {
+    label: 'At Hub',
+    bg: THEME.colors.successSoft,
+    color: THEME.colors.success,
+  },
   pending: { label: 'Pending Review', bg: THEME.colors.warningSoft, color: THEME.colors.warning },
   approved: { label: 'Approved', bg: THEME.colors.successSoft, color: THEME.colors.success },
   suspended: { label: 'Suspended', bg: THEME.colors.dangerSoft, color: THEME.colors.danger },

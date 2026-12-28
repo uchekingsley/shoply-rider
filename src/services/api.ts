@@ -278,6 +278,14 @@ export const riderApi = {
     );
   },
 
+  confirmHubReturn(token: string, deliveryId: string, returnPin: string) {
+    return apiFetch<{ delivery: DeliveryAssignment }>(
+      `/rider/deliveries/${deliveryId}/confirm-hub-return`,
+      { method: 'POST', body: JSON.stringify({ returnPin }) },
+      token
+    );
+  },
+
   getWallet(token: string) {
     return apiFetch<{
       walletBalance: number;

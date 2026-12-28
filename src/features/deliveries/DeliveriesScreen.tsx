@@ -35,13 +35,16 @@ export function DeliveriesScreen({
   const [tab, setTab] = useState<'active' | 'completed' | 'issues'>('active');
   const [search, setSearch] = useState('');
 
+  const isIssueLike = (s: string) =>
+    s === 'issue_reported' || s === 'rejected' || s === 'returning_to_hub' || s === 'returned_to_hub';
+
   const q = search.trim().toLowerCase();
   const filtered = deliveries.filter((d) => {
     const tabOk =
       tab === 'active'
-        ? d.status !== 'delivered' && d.status !== 'rejected' && d.status !== 'issue_reported'
+        ? d.status !== 'delivered' && !isIssueLike(d.status)
         : tab === 'issues'
-          ? d.status === 'issue_reported' || d.status === 'rejected'
+          ? isIssueLike(d.status)
           : d.status === 'delivered';
     if (!tabOk) return false;
     if (!q) return true;
@@ -91,7 +94,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'active' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'active' && styles.tabTextActive]}>
-            Active ({deliveries.filter((d) => d.status !== 'delivered' && d.status !== 'rejected' && d.status !== 'issue_reported').length})
+            Active ({deliveries.filter((d) => d.status !== 'delivered' && !isIssueLike(d.status)).length})
           </Text>
         </Pressable>
         <Pressable
@@ -107,7 +110,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'issues' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'issues' && styles.tabTextActive]}>
-            Issues ({deliveries.filter((d) => d.status === 'issue_reported' || d.status === 'rejected').length})
+            Issues ({deliveries.filter((d) => isIssueLike(d.status)).length})
           </Text>
         </Pressable>
       </View>
