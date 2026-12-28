@@ -317,6 +317,8 @@ export function AddBankAccountScreen({
   const [accountNumber, setAccountNumber] = useState('');
   const [accountName, setAccountName] = useState('');
   const [resolving, setResolving] = useState(false);
+  const [verifiedName, setVerifiedName] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<string | null>(null);
 
   const filteredBanks = (banks || []).filter((b) => {
     const q = bankSearch.trim().toLowerCase();
@@ -325,6 +327,8 @@ export function AddBankAccountScreen({
   });
 
   useEffect(() => {
+    setVerifiedName(null);
+    setResolveError(null);
     if (!onResolveAccount) return;
     const cleanNum = accountNumber.trim();
     if (!/^\d{10}$/.test(cleanNum) || !bankCode.trim()) return;
@@ -333,12 +337,19 @@ export function AddBankAccountScreen({
     setResolving(true);
     void onResolveAccount(bankCode.trim(), cleanNum)
       .then((resolved) => {
-        if (active && resolved) {
+        if (!active) return;
+        if (resolved) {
           setAccountName(resolved);
+          setVerifiedName(resolved);
         }
       })
-      .catch(() => {
-        // Leave manual entry available if lookup fails.
+      .catch((err) => {
+        if (!active) return;
+        setResolveError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not verify this account number. Check bank and digits.'
+        );
       })
       .finally(() => {
         if (active) setResolving(false);
@@ -350,6 +361,7 @@ export function AddBankAccountScreen({
   }, [bankCode, accountNumber, onResolveAccount]);
 
   const handleSave = () => {
+    if (resolving) return;
     if (!bankName.trim() || accountNumber.trim().length < 10 || !accountName.trim()) {
       Alert.alert(
         'Incomplete Details',
@@ -391,6 +403,8 @@ export function AddBankAccountScreen({
                     onPress={() => {
                       setBankCode(b.code);
                       setBankName(b.name);
+                      setVerifiedName(null);
+                      setResolveError(null);
                     }}
                   >
                     <Text
@@ -420,7 +434,11 @@ export function AddBankAccountScreen({
           <FormField
             label="Account Number"
             value={accountNumber}
-            onChangeText={(v) => setAccountNumber(v.replace(/\D/g, '').slice(0, 10))}
+            onChangeText={(v) => {
+              setAccountNumber(v.replace(/\D/g, '').slice(0, 10));
+              setVerifiedName(null);
+              setResolveError(null);
+            }}
             keyboardType="number-pad"
             maxLength={10}
             placeholder="0123456789"
@@ -428,19 +446,35 @@ export function AddBankAccountScreen({
           {resolving ? (
             <View style={styles.resolvingRow}>
               <ActivityIndicator size="small" color={THEME.colors.obsidian} />
-              <Text style={styles.txDate}>Verifying account name...</Text>
+              <Text style={styles.txDate}>Verifying account name with bank...</Text>
             </View>
+          ) : verifiedName ? (
+            <View style={styles.verifiedRow}>
+              <Text style={styles.verifiedText}>Verified: {verifiedName}</Text>
+            </View>
+          ) : resolveError ? (
+            <Text style={styles.resolveErrorText}>{resolveError}</Text>
           ) : null}
           <FormField
             label="Account Name"
             value={accountName}
-            onChangeText={setAccountName}
+            onChangeText={(v) => {
+              setAccountName(v);
+              if (verifiedName && v.trim() !== verifiedName) {
+                setVerifiedName(null);
+              }
+            }}
             placeholder="Full account name"
           />
         </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <ActionButton title="Save Bank Account" onPress={handleSave} loading={loading} />
+        <ActionButton
+          title="Save Bank Account"
+          onPress={handleSave}
+          loading={loading || resolving}
+          disabled={resolving}
+        />
       </View>
     </SafeAreaView>
   );
@@ -557,6 +591,16 @@ const styles = StyleSheet.create({
   bankDeleteBtn: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
   bankDeleteText: { fontSize: 12, fontWeight: '700', color: THEME.colors.danger },
   resolvingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  verifiedRow: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: THEME.radius.sm,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+  },
+  verifiedText: { fontSize: 12, fontWeight: '700', color: '#065F46' },
+  resolveErrorText: { fontSize: 12, fontWeight: '600', color: THEME.colors.danger },
   formGap: { gap: THEME.spacing.md },
   detailRow: {
     flexDirection: 'row',
