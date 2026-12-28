@@ -7,7 +7,9 @@ export type DeliveryStatus =
   | 'picked_up'
   | 'in_transit'
   | 'delivered'
-  | 'issue_reported';
+  | 'issue_reported'
+  | 'returning_to_hub'
+  | 'returned_to_hub';
 
 export interface RiderUser {
   id: string;

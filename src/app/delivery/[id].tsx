@@ -6,11 +6,13 @@ import {
   CustomerArrivalScreen,
   DeliveryPinScreen,
   DeliverySuccessScreen,
+  HubReturnConfirmedScreen,
   InTransitScreen,
   IssueSubmittedScreen,
   NavigationToPickupScreen,
   PickupConfirmationScreen,
   ReportIssueScreen,
+  ReturnToHubScreen,
 } from '../../features/deliveries/ActiveDeliveryScreens';
 import { StateResultView } from '../../shared/components';
 import { riderApi } from '../../services/api';
@@ -27,7 +29,9 @@ type DeliveryStage =
   | 'pin'
   | 'success'
   | 'report_issue'
-  | 'issue_submitted';
+  | 'issue_submitted'
+  | 'return_to_hub'
+  | 'hub_returned';
 
 function initialStageFor(delivery?: DeliveryAssignment): DeliveryStage {
   if (!delivery) return 'assignment';
@@ -41,6 +45,10 @@ function initialStageFor(delivery?: DeliveryAssignment): DeliveryStage {
       return 'success';
     case 'issue_reported':
       return 'issue_submitted';
+    case 'returning_to_hub':
+      return 'return_to_hub';
+    case 'returned_to_hub':
+      return 'hub_returned';
     default:
       return 'assignment';
   }
@@ -171,6 +179,25 @@ export default function DeliveryFlowRoute() {
   if (stage === 'issue_submitted') {
     return (
       <IssueSubmittedScreen
+        delivery={delivery}
+        onDone={() => router.replace('/(tabs)')}
+      />
+    );
+  }
+  if (stage === 'return_to_hub') {
+    return (
+      <ReturnToHubScreen
+        delivery={delivery}
+        token={token}
+        onUpdated={handleUpdated}
+        onBack={() => router.back()}
+        onReturned={() => setStage('hub_returned')}
+      />
+    );
+  }
+  if (stage === 'hub_returned') {
+    return (
+      <HubReturnConfirmedScreen
         delivery={delivery}
         onDone={() => router.replace('/(tabs)')}
       />
