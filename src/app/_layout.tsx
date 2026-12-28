@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ErrorBoundary } from '../shared/components/ErrorBoundary';
 import {
   startAdaptiveLocationTracking,
   stopLocationTracking,
@@ -10,7 +11,10 @@ import {
   extractDeliveryIdFromNotification,
   registerRiderPushNotifications,
 } from '../services/pushNotifications';
+import { initSentry } from '../services/sentry';
 import { useRiderStore } from '../store/useRiderStore';
+
+initSentry();
 
 export default function RootLayout() {
   const router = useRouter();
@@ -105,9 +109,9 @@ export default function RootLayout() {
   }, [hydrated, token, profile?.verificationStatus, segments, router]);
 
   return (
-    <>
+    <ErrorBoundary>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }} />
-    </>
+    </ErrorBoundary>
   );
 }
