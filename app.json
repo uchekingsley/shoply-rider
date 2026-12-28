@@ -70,7 +70,8 @@
           "RNMapboxMapsVersion": "11.33.0"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true
