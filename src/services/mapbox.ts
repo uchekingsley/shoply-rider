@@ -19,7 +19,11 @@ export interface RouteSummary {
 export const DEFAULT_LAGOS_HUB: LngLat = [3.4746, 6.4474]; // Lekki Phase 1, Lagos
 
 export function getMapboxToken(): string {
-  return (process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN || '').trim();
+  return (
+    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ||
+    process.env.EXPO_PUBLIC_MAPBOX_TOKEN ||
+    ''
+  ).trim();
 }
 
 export function configureMapbox(): boolean {
