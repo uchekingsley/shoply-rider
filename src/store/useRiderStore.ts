@@ -55,6 +55,7 @@ interface RiderStoreState {
     profile: RiderProfile | null
   ) => Promise<void>;
   refreshData: () => Promise<void>;
+  syncDeliveries: () => Promise<void>;
   toggleOnline: (next: boolean) => Promise<void>;
   setRiderCoords: (coords: { lat: number; lng: number }) => void;
   upsertDelivery: (updated: DeliveryAssignment) => void;
@@ -82,6 +83,8 @@ interface RiderStoreState {
   setLastTicketSubject: (subject: string) => void;
   logout: () => Promise<void>;
 }
+
+let syncInFlight = false;
 
 export const useRiderStore = create<RiderStoreState>((set, get) => {
   setUnauthorizedHandler(() => {
@@ -210,6 +213,29 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
         }));
       } finally {
         set({ refreshing: false });
+      }
+    },
+
+    syncDeliveries: async () => {
+      const { token } = get();
+      if (!token) return;
+      if (syncInFlight) return;
+      syncInFlight = true;
+      try {
+        const [meRes, delRes, notifRes] = await Promise.all([
+          riderApi.getMe(token).catch(() => null),
+          riderApi.listDeliveries(token).catch(() => null),
+          notificationApi.listNotifications(token).catch(() => null),
+        ]);
+        set((state) => ({
+          ...(meRes ? { user: meRes.user, profile: meRes.riderProfile } : {}),
+          ...(delRes ? { deliveries: delRes.deliveries } : {}),
+          ...(notifRes
+            ? { notifications: notifRes.notifications, unreadCount: notifRes.unreadCount }
+            : {}),
+        }));
+      } finally {
+        syncInFlight = false;
       }
     },
 

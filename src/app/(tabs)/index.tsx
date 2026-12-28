@@ -6,6 +6,7 @@ import {
   IncomingOfferModal,
   OfflineQueueBanner,
 } from '../../shared/components';
+import { parseUtcTimestamp } from '../../shared/components/IncomingOfferModal';
 import { useRiderStore } from '../../store/useRiderStore';
 
 export default function HomeTabRoute() {
@@ -17,6 +18,7 @@ export default function HomeTabRoute() {
   const queuedActions = useRiderStore((s) => s.queuedActions);
   const toggleOnline = useRiderStore((s) => s.toggleOnline);
   const upsertDelivery = useRiderStore((s) => s.upsertDelivery);
+  const syncDeliveries = useRiderStore((s) => s.syncDeliveries);
   const flushOfflineActions = useRiderStore((s) => s.flushOfflineActions);
 
   const [dismissedOfferIds, setDismissedOfferIds] = useState<string[]>([]);
@@ -24,9 +26,12 @@ export default function HomeTabRoute() {
 
   const pendingOffer =
     profile?.isOnline && profile?.verificationStatus === 'approved'
-      ? deliveries.find(
-          (d) => d.status === 'assigned' && !dismissedOfferIds.includes(d.id)
-        ) || null
+      ? deliveries.find((d) => {
+          if (d.status !== 'assigned' || dismissedOfferIds.includes(d.id)) return false;
+          const expiresMs = parseUtcTimestamp(d.expiresAt);
+          if (expiresMs !== null && expiresMs <= Date.now()) return false;
+          return true;
+        }) || null
       : null;
 
   const runToggle = async (next: boolean) => {
@@ -34,6 +39,9 @@ export default function HomeTabRoute() {
     setTogglingAvailability(true);
     try {
       await toggleOnline(next);
+      if (next) {
+        void syncDeliveries();
+      }
     } catch (err) {
       Alert.alert('Cannot Change Status', err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -82,10 +90,15 @@ export default function HomeTabRoute() {
         token={token}
         onAccepted={(updated) => {
           upsertDelivery(updated);
+          void syncDeliveries();
           router.push(`/delivery/${updated.id}`);
         }}
         onDeclined={(updated) => {
           upsertDelivery(updated);
+          void syncDeliveries();
+        }}
+        onStale={() => {
+          void syncDeliveries();
         }}
         onDismiss={() => {
           if (pendingOffer) {
