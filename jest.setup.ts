@@ -75,3 +75,9 @@ jest.mock('expo-router', () => ({
   useSegments: () => [],
   useLocalSearchParams: () => ({ id: 'del-1' }),
 }));
+
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  captureException: jest.fn(),
+  captureMessage: jest.fn(),
+}));
