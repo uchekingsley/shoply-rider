@@ -39,6 +39,9 @@ interface RiderStoreState {
   bankOptions: BankOption[];
   selectedBankId: string | null;
   walletBalance: number | null;
+  pendingEarnings: number;
+  reservedWithdrawals: number;
+  remainingDailyLimit: number;
   walletTransactions: WalletTransactionRecord[];
   payouts: RiderPayoutRecord[];
   withdrawnAmount: number;
@@ -65,10 +68,15 @@ interface RiderStoreState {
     bankName: string;
     accountNumber: string;
     accountName: string;
+    otpCode?: string;
   }) => Promise<BankAccount>;
   deleteBankFromServer: (bankId: string) => Promise<void>;
-  setDefaultBankOnServer: (bankId: string) => Promise<void>;
-  withdrawFromServer: (amount: number, bankAccountId: string) => Promise<string>;
+  setDefaultBankOnServer: (bankId: string, otpCode?: string) => Promise<void>;
+  withdrawFromServer: (
+    amount: number,
+    bankAccountId: string,
+    idempotencyKey?: string
+  ) => Promise<string>;
   selectBank: (bankId: string) => void;
   recordWithdrawal: (amount: number, bank: BankAccount) => string;
   setLastTicketSubject: (subject: string) => void;
@@ -95,6 +103,9 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
     bankOptions: [],
     selectedBankId: null,
     walletBalance: null,
+    pendingEarnings: 0,
+    reservedWithdrawals: 0,
+    remainingDailyLimit: 50000,
     walletTransactions: [],
     payouts: [],
     withdrawnAmount: 0,
@@ -179,7 +190,14 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
           deliveries: delRes.deliveries,
           notifications: notifRes?.notifications ?? state.notifications,
           unreadCount: notifRes?.unreadCount ?? state.unreadCount,
-          walletBalance: walletRes?.walletBalance ?? meRes.riderProfile?.walletBalance ?? state.walletBalance,
+          walletBalance:
+            walletRes?.availableBalance ??
+            walletRes?.walletBalance ??
+            meRes.riderProfile?.walletBalance ??
+            state.walletBalance,
+          pendingEarnings: walletRes?.pendingEarnings ?? state.pendingEarnings,
+          reservedWithdrawals: walletRes?.reservedWithdrawals ?? state.reservedWithdrawals,
+          remainingDailyLimit: walletRes?.remainingDailyLimit ?? state.remainingDailyLimit,
           walletTransactions: walletRes?.transactions ?? state.walletTransactions,
           payouts: walletRes?.payouts ?? state.payouts,
           bankAccounts: mappedBanks ?? state.bankAccounts,
@@ -319,10 +337,10 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       });
     },
 
-    setDefaultBankOnServer: async (bankId) => {
+    setDefaultBankOnServer: async (bankId, otpCode) => {
       const { token } = get();
       if (!token) throw new Error('Not authenticated.');
-      await riderApi.setDefaultBank(token, bankId);
+      await riderApi.setDefaultBank(token, bankId, otpCode);
       set((state) => ({
         bankAccounts: state.bankAccounts.map((b) => ({
           ...b,
@@ -332,16 +350,29 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
       }));
     },
 
-    withdrawFromServer: async (amount, bankAccountId) => {
+    withdrawFromServer: async (amount, bankAccountId, providedKey) => {
       const { token } = get();
       if (!token) throw new Error('Not authenticated.');
-      const idempotencyKey = `wd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const idempotencyKey =
+        providedKey || `wd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await riderApi.withdraw(token, { amount, bankAccountId }, idempotencyKey);
-      set((state) => ({
-        walletBalance: res.walletBalance,
-        walletTransactions: [res.transaction, ...state.walletTransactions],
-        payouts: [res.payout, ...state.payouts],
-      }));
+      const tx = res.transaction;
+      set((state) => {
+        const alreadyRecorded = state.payouts.some((p) => p.id === res.payout.id);
+        return {
+          walletBalance: res.walletBalance,
+          reservedWithdrawals: alreadyRecorded
+            ? state.reservedWithdrawals
+            : state.reservedWithdrawals + res.payout.amount,
+          remainingDailyLimit: alreadyRecorded
+            ? state.remainingDailyLimit
+            : Math.max(0, state.remainingDailyLimit - res.payout.amount),
+          walletTransactions: tx
+            ? [tx, ...state.walletTransactions.filter((t) => t.id !== tx.id)]
+            : state.walletTransactions,
+          payouts: [res.payout, ...state.payouts.filter((p) => p.id !== res.payout.id)],
+        };
+      });
       return res.payout.reference;
     },
 
@@ -376,7 +407,16 @@ export const useRiderStore = create<RiderStoreState>((set, get) => {
         deliveries: [],
         notifications: [],
         unreadCount: 0,
+        bankAccounts: [],
+        selectedBankId: null,
+        walletBalance: null,
+        pendingEarnings: 0,
+        reservedWithdrawals: 0,
+        remainingDailyLimit: 50000,
+        walletTransactions: [],
         payouts: [],
+        withdrawnAmount: 0,
+        customTransactions: [],
         refreshing: false,
       });
     },

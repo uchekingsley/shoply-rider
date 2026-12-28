@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatNaira } from '../../services/api';
+import {
+  calculatePaystackTransferFee,
+  DAILY_WITHDRAWAL_LIMIT_NGN,
+  formatNaira,
+  MIN_WITHDRAWAL_NGN,
+} from '../../services/api';
 import {
   ActionButton,
   FormField,
@@ -27,7 +32,13 @@ export interface RiderTransaction {
   date: string;
   amount: number;
   type: 'earning' | 'withdrawal' | 'refund';
-  status: 'Completed' | 'Processing' | 'Failed';
+  status:
+    | 'Completed'
+    | 'Processing'
+    | 'Awaiting Approval'
+    | 'Failed'
+    | 'Rejected'
+    | 'Reversed';
   reference: string;
 }
 
@@ -138,34 +149,48 @@ export function TransactionDetailsScreen({
 // 3. WithdrawalScreen
 export function WithdrawalScreen({
   availableBalance,
+  remainingDailyLimit = DAILY_WITHDRAWAL_LIMIT_NGN,
   selectedBank,
   onBack,
   onSelectBank,
   onContinue,
 }: {
   availableBalance: number;
+  remainingDailyLimit?: number;
   selectedBank?: BankAccount;
   onBack: () => void;
   onSelectBank: () => void;
   onContinue: (amount: number) => void;
 }) {
   const [amountText, setAmountText] = useState('');
+  const parsedAmount = Math.floor(Number(amountText.replace(/[^\d]/g, '')) || 0);
+  const fee = parsedAmount >= MIN_WITHDRAWAL_NGN ? calculatePaystackTransferFee(parsedAmount) : 0;
+  const netAmount = Math.max(parsedAmount - fee, 0);
 
   const handleNext = () => {
-    const amt = Number(amountText);
-    if (!amt || amt < 500) {
-      Alert.alert('Minimum Withdrawal', 'Minimum withdrawal is ₦500.');
+    if (!parsedAmount || parsedAmount < MIN_WITHDRAWAL_NGN) {
+      Alert.alert(
+        'Minimum Withdrawal',
+        `Minimum withdrawal is ${formatNaira(MIN_WITHDRAWAL_NGN)}.`
+      );
       return;
     }
-    if (amt > availableBalance) {
+    if (parsedAmount > availableBalance) {
       Alert.alert('Insufficient Balance', 'Amount exceeds available earnings.');
+      return;
+    }
+    if (parsedAmount > remainingDailyLimit) {
+      Alert.alert(
+        'Daily Limit Exceeded',
+        `Daily withdrawal limit is ${formatNaira(DAILY_WITHDRAWAL_LIMIT_NGN)}. Remaining today: ${formatNaira(remainingDailyLimit)}.`
+      );
       return;
     }
     if (!selectedBank) {
       Alert.alert('Bank Account Required', 'Please select or add a bank account.');
       return;
     }
-    onContinue(amt);
+    onContinue(parsedAmount);
   };
 
   return (
@@ -173,16 +198,30 @@ export function WithdrawalScreen({
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Withdraw Funds" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <SummaryHero label="Available Balance" value={formatNaira(availableBalance)} />
+        <SummaryHero
+          label="Available Balance"
+          value={formatNaira(availableBalance)}
+          subtitle={`Daily limit remaining: ${formatNaira(remainingDailyLimit)} / ${formatNaira(DAILY_WITHDRAWAL_LIMIT_NGN)}`}
+        />
 
-        <SurfaceCard>
+        <SurfaceCard style={styles.formGap}>
           <FormField
-            label="Amount to Withdraw (₦)"
+            label={`Amount to Withdraw (min ${formatNaira(MIN_WITHDRAWAL_NGN)})`}
             value={amountText}
-            onChangeText={setAmountText}
+            onChangeText={(v) => setAmountText(v.replace(/\D/g, ''))}
             keyboardType="number-pad"
             placeholder="e.g. 5000"
           />
+          {parsedAmount >= MIN_WITHDRAWAL_NGN ? (
+            <View>
+              <DetailRow label="Paystack Transfer Fee" value={formatNaira(fee)} />
+              <DetailRow label="You Will Receive (Net)" value={formatNaira(netAmount)} />
+            </View>
+          ) : (
+            <Text style={styles.txDate}>
+              Paystack transfer fee tiers: ₦10 (up to ₦5,000), ₦25 (₦5,001–₦50,000).
+            </Text>
+          )}
         </SurfaceCard>
 
         <SurfaceCard label="DESTINATION BANK" onPress={onSelectBank}>
@@ -303,13 +342,15 @@ export function AddBankAccountScreen({
   loading = false,
   onBack,
   onResolveAccount,
+  onRequestOtp,
   onSave,
 }: {
   banks?: { name: string; code: string }[];
   loading?: boolean;
   onBack: () => void;
   onResolveAccount?: (bankCode: string, accountNumber: string) => Promise<string | null>;
-  onSave: (acc: BankAccount) => void | Promise<void>;
+  onRequestOtp?: () => Promise<string>;
+  onSave: (acc: BankAccount, otpCode?: string) => void | Promise<void>;
 }) {
   const [bankCode, setBankCode] = useState(banks?.[0]?.code || '058');
   const [bankName, setBankName] = useState(banks?.[0]?.name || '');
@@ -319,6 +360,9 @@ export function AddBankAccountScreen({
   const [resolving, setResolving] = useState(false);
   const [verifiedName, setVerifiedName] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentMsg, setOtpSentMsg] = useState<string | null>(null);
+  const [sendingOtp, setSendingOtp] = useState(false);
 
   const filteredBanks = (banks || []).filter((b) => {
     const q = bankSearch.trim().toLowerCase();
@@ -360,8 +404,24 @@ export function AddBankAccountScreen({
     };
   }, [bankCode, accountNumber, onResolveAccount]);
 
+  const handleSendOtp = async () => {
+    if (!onRequestOtp || sendingOtp) return;
+    setSendingOtp(true);
+    try {
+      const msg = await onRequestOtp();
+      setOtpSentMsg(msg || 'A 6-digit verification code was sent to your email.');
+    } catch (err) {
+      Alert.alert(
+        'OTP Error',
+        err instanceof Error ? err.message : 'Unable to send verification code.'
+      );
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
   const handleSave = () => {
-    if (resolving) return;
+    if (resolving || loading) return;
     if (!bankName.trim() || accountNumber.trim().length < 10 || !accountName.trim()) {
       Alert.alert(
         'Incomplete Details',
@@ -369,13 +429,24 @@ export function AddBankAccountScreen({
       );
       return;
     }
-    void onSave({
-      id: `bank-${Date.now()}`,
-      bankCode: bankCode.trim() || '058',
-      bankName: bankName.trim(),
-      accountNumber: accountNumber.trim(),
-      accountName: accountName.trim(),
-    });
+    const cleanOtp = otpCode.replace(/\D/g, '');
+    if (onRequestOtp && cleanOtp.length !== 6) {
+      Alert.alert(
+        'Verification Code Required',
+        'Tap "Send Code to Email" and enter the 6-digit verification code to save this bank account.'
+      );
+      return;
+    }
+    void onSave(
+      {
+        id: `bank-${Date.now()}`,
+        bankCode: bankCode.trim() || '058',
+        bankName: bankName.trim(),
+        accountNumber: accountNumber.trim(),
+        accountName: accountName.trim(),
+      },
+      cleanOtp || undefined
+    );
   };
 
   return (
@@ -467,13 +538,44 @@ export function AddBankAccountScreen({
             placeholder="Full account name"
           />
         </SurfaceCard>
+
+        {onRequestOtp ? (
+          <SurfaceCard label="EMAIL SECURITY VERIFICATION" style={styles.formGap}>
+            <Text style={styles.txDate}>
+              For your protection, saving a payout bank account requires a 6-digit code sent to
+              your registered email address.
+            </Text>
+            <TouchableOpacity
+              disabled={sendingOtp}
+              style={[styles.bankActionBtn, sendingOtp && styles.bankActionDisabled]}
+              onPress={() => void handleSendOtp()}
+            >
+              {sendingOtp ? (
+                <ActivityIndicator size="small" color={THEME.colors.obsidian} />
+              ) : (
+                <Text style={styles.bankActionText}>
+                  {otpSentMsg ? 'Resend Code to Email' : 'Send Code to Email'}
+                </Text>
+              )}
+            </TouchableOpacity>
+            {otpSentMsg ? <Text style={styles.verifiedText}>{otpSentMsg}</Text> : null}
+            <FormField
+              label="6-Digit Email Code"
+              value={otpCode}
+              onChangeText={(v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="123456"
+            />
+          </SurfaceCard>
+        ) : null}
       </ScrollView>
       <View style={styles.footer}>
         <ActionButton
           title="Save Bank Account"
           onPress={handleSave}
           loading={loading || resolving}
-          disabled={resolving}
+          disabled={resolving || loading}
         />
       </View>
     </SafeAreaView>
@@ -494,21 +596,41 @@ export function WithdrawalConfirmScreen({
   onBack: () => void;
   onConfirm: () => void;
 }) {
+  const fee = calculatePaystackTransferFee(amount);
+  const netAmount = Math.max(amount - fee, 0);
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
       <HeaderBar title="Confirm Withdrawal" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <SummaryHero label="You Are Withdrawing" value={formatNaira(amount)} />
+        <SummaryHero
+          label="You Will Receive (Net)"
+          value={formatNaira(netAmount)}
+          subtitle={`From ${formatNaira(amount)} wallet deduction`}
+        />
         <SurfaceCard>
           <DetailRow label="Bank" value={bank.bankName} />
           <DetailRow label="Account Number" value={bank.accountNumber} />
           <DetailRow label="Account Name" value={bank.accountName} />
-          <DetailRow label="Transfer Fee" value="₦0.00" />
+          <DetailRow label="Wallet Deduction" value={formatNaira(amount)} />
+          <DetailRow label="Paystack Transfer Fee" value={formatNaira(fee)} />
+          <DetailRow label="Net Amount Sent" value={formatNaira(netAmount)} />
+        </SurfaceCard>
+        <SurfaceCard>
+          <Text style={styles.txDate}>
+            Your funds are reserved immediately and reviewed by Shoply Finance before the Paystack
+            bank transfer is sent.
+          </Text>
         </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>
-        <ActionButton title="Confirm & Withdraw" onPress={onConfirm} loading={loading} />
+        <ActionButton
+          title="Submit Withdrawal Request"
+          onPress={onConfirm}
+          loading={loading}
+          disabled={loading}
+        />
       </View>
     </SafeAreaView>
   );
@@ -526,12 +648,15 @@ export function WithdrawalDetailsScreen({
   reference: string;
   onDone: () => void;
 }) {
+  const fee = calculatePaystackTransferFee(amount);
+  const netAmount = Math.max(amount - fee, 0);
+
   return (
     <StateResultView
-      variant="success"
-      icon="checkmark"
-      title="Withdrawal Initiated"
-      subtitle={`${formatNaira(amount)} is on its way to ${bank.bankName} (${bank.accountNumber}).\nRef: ${reference}`}
+      variant="warning"
+      icon="time-outline"
+      title="Awaiting Admin Approval"
+      subtitle={`Request for ${formatNaira(amount)} (net ${formatNaira(netAmount)} after ${formatNaira(fee)} fee) to ${bank.bankName} (${bank.accountNumber}) has been submitted and reserved.\nRef: ${reference}`}
       primaryLabel="Back to Earnings"
       onPrimary={onDone}
     />

@@ -1,23 +1,60 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { formatNaira } from '../../services/api';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { DAILY_WITHDRAWAL_LIMIT_NGN, formatNaira } from '../../services/api';
 import { ActionButton, SurfaceCard } from '../../shared/components';
 import { THEME } from '../../shared/theme';
-import type { DeliveryAssignment, RiderProfile } from '../../types/rider';
+import type { DeliveryAssignment, RiderPayoutRecord, RiderProfile } from '../../types/rider';
 
 interface EarningsScreenProps {
   profile: RiderProfile | null;
   deliveries: DeliveryAssignment[];
   availableBalance?: number;
+  pendingEarnings?: number;
+  reservedWithdrawals?: number;
+  remainingDailyLimit?: number;
+  payouts?: RiderPayoutRecord[];
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onWithdraw?: () => void;
   onViewTransactions?: () => void;
   onManageBanks?: () => void;
+}
+
+const PAYOUT_STATUS_META: Record<
+  RiderPayoutRecord['status'],
+  { label: string; bg: string; fg: string }
+> = {
+  requested: { label: 'Awaiting Approval', bg: '#FEF3C7', fg: '#92400E' },
+  processing: { label: 'Processing', bg: '#DBEAFE', fg: '#1E40AF' },
+  success: { label: 'Paid', bg: '#D1FAE5', fg: '#065F46' },
+  failed: { label: 'Failed', bg: '#FEE2E2', fg: '#991B1B' },
+  reversed: { label: 'Reversed', bg: '#F3E8FF', fg: '#6B21A8' },
+  rejected: { label: 'Rejected', bg: '#F3F4F6', fg: '#374151' },
+};
+
+function formatShortDate(value?: string | null, fallback = '—'): string {
+  if (!value) return fallback;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? fallback : d.toLocaleDateString('en-NG');
 }
 
 export function EarningsScreen({
   profile,
   deliveries,
   availableBalance,
+  pendingEarnings = 0,
+  reservedWithdrawals = 0,
+  remainingDailyLimit = DAILY_WITHDRAWAL_LIMIT_NGN,
+  payouts = [],
+  refreshing = false,
+  onRefresh,
   onWithdraw,
   onViewTransactions,
   onManageBanks,
@@ -26,13 +63,37 @@ export function EarningsScreen({
   const balance = availableBalance ?? profile?.totalEarnings ?? 0;
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        ) : undefined
+      }
+    >
       <Text style={styles.pageTitle}>Earnings &amp; Payouts</Text>
 
       <SurfaceCard dark>
         <Text style={styles.heroLabel}>Available Balance</Text>
         <Text style={styles.heroValue}>{formatNaira(balance)}</Text>
         <Text style={styles.heroSub}>{completed.length} completed deliveries</Text>
+
+        <View style={styles.breakdownRow}>
+          <View style={styles.breakdownCell}>
+            <Text style={styles.breakdownLabel}>Pending</Text>
+            <Text style={styles.breakdownVal}>{formatNaira(pendingEarnings)}</Text>
+          </View>
+          <View style={styles.breakdownCell}>
+            <Text style={styles.breakdownLabel}>Reserved</Text>
+            <Text style={styles.breakdownVal}>{formatNaira(reservedWithdrawals)}</Text>
+          </View>
+          <View style={styles.breakdownCell}>
+            <Text style={styles.breakdownLabel}>Daily Left</Text>
+            <Text style={styles.breakdownVal}>{formatNaira(remainingDailyLimit)}</Text>
+          </View>
+        </View>
+
         {onWithdraw ? (
           <ActionButton title="Withdraw to Bank" onPress={onWithdraw} style={styles.withdrawBtn} />
         ) : null}
@@ -53,6 +114,48 @@ export function EarningsScreen({
         </View>
       )}
 
+      <SurfaceCard label="WITHDRAWAL PAYOUTS">
+        {payouts.length === 0 ? (
+          <Text style={styles.empty}>No withdrawal requests yet.</Text>
+        ) : (
+          payouts.slice(0, 10).map((p) => {
+            const meta = PAYOUT_STATUS_META[p.status] || {
+              label: p.status,
+              bg: '#F3F4F6',
+              fg: '#374151',
+            };
+            const net =
+              typeof p.netAmount === 'number' ? p.netAmount : Math.max(p.amount - p.fee, 0);
+            const reason = p.rejectionReason || p.failureReason;
+            return (
+              <View key={p.id} style={styles.payoutRow}>
+                <View style={styles.payoutTop}>
+                  <View style={styles.flex1}>
+                    <Text style={styles.txTitle}>
+                      {p.bankName || 'Bank Payout'}
+                      {p.accountNumber ? ` (${p.accountNumber})` : ''}
+                    </Text>
+                    <Text style={styles.txSub}>
+                      {p.reference} • {formatShortDate(p.createdAt)}
+                    </Text>
+                  </View>
+                  <View style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
+                    <Text style={[styles.statusText, { color: meta.fg }]}>{meta.label}</Text>
+                  </View>
+                </View>
+                <View style={styles.payoutBottom}>
+                  <Text style={styles.txSub}>
+                    Gross {formatNaira(p.amount)} • Fee {formatNaira(p.fee)}
+                  </Text>
+                  <Text style={styles.payoutNet}>Net {formatNaira(net)}</Text>
+                </View>
+                {reason ? <Text style={styles.reasonText}>{reason}</Text> : null}
+              </View>
+            );
+          })
+        )}
+      </SurfaceCard>
+
       <SurfaceCard label="RECENT TRIP PAYOUTS">
         {completed.length === 0 ? (
           <Text style={styles.empty}>No completed trip payouts yet.</Text>
@@ -62,7 +165,7 @@ export function EarningsScreen({
               <View>
                 <Text style={styles.txTitle}>Order {d.orderId}</Text>
                 <Text style={styles.txSub}>
-                  {d.deliveredAt ? new Date(d.deliveredAt).toLocaleDateString() : 'Completed'}
+                  {formatShortDate(d.deliveredAt, 'Completed')}
                 </Text>
               </View>
               <Text style={styles.txAmount}>+{formatNaira(d.riderFee)}</Text>
@@ -81,6 +184,17 @@ const styles = StyleSheet.create({
   heroLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
   heroValue: { color: THEME.colors.lime, fontSize: 32, fontWeight: '800', marginTop: 4 },
   heroSub: { color: THEME.colors.lightText, fontSize: 12, marginTop: 2 },
+  breakdownRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+  },
+  breakdownCell: { flex: 1 },
+  breakdownLabel: { color: '#A3A3A3', fontSize: 11, fontWeight: '600' },
+  breakdownVal: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 2 },
   withdrawBtn: { marginTop: 14 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickBtn: {
@@ -94,6 +208,33 @@ const styles = StyleSheet.create({
   },
   quickBtnText: { fontSize: 13, fontWeight: '700', color: THEME.colors.obsidian },
   empty: { fontSize: 12, color: THEME.colors.muted },
+  payoutRow: {
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.bg,
+    gap: 4,
+  },
+  payoutTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  payoutBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  flex1: { flex: 1 },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: THEME.radius.pill,
+  },
+  statusText: { fontSize: 11, fontWeight: '700' },
+  payoutNet: { fontSize: 13, fontWeight: '800', color: THEME.colors.obsidian },
+  reasonText: { fontSize: 11, color: THEME.colors.danger, marginTop: 2 },
   txRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
