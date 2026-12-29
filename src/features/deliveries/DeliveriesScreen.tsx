@@ -38,15 +38,32 @@ export function DeliveriesScreen({
   const isIssueLike = (s: string) =>
     s === 'issue_reported' || s === 'rejected' || s === 'returning_to_hub' || s === 'returned_to_hub';
 
+  const statusPriority = (s: string) => {
+    if (s === 'in_transit') return 0;
+    if (s === 'picked_up') return 1;
+    if (s === 'accepted') return 2;
+    return 3;
+  };
+
+  const activeDeliveries = deliveries
+    .filter((d) => d.status !== 'delivered' && !isIssueLike(d.status))
+    .sort((a, b) => {
+      const pDiff = statusPriority(a.status) - statusPriority(b.status);
+      if (pDiff !== 0) return pDiff;
+      return new Date(a.assignedAt).getTime() - new Date(b.assignedAt).getTime();
+    });
+  const totalActivePayout = activeDeliveries.reduce((sum, d) => sum + (d.riderFee || 0), 0);
+  const stopOrderMap = new Map<string, number>();
+  activeDeliveries.forEach((d, idx) => stopOrderMap.set(d.id, idx + 1));
+
   const q = search.trim().toLowerCase();
-  const filtered = deliveries.filter((d) => {
-    const tabOk =
-      tab === 'active'
-        ? d.status !== 'delivered' && !isIssueLike(d.status)
-        : tab === 'issues'
-          ? isIssueLike(d.status)
-          : d.status === 'delivered';
-    if (!tabOk) return false;
+  const baseList =
+    tab === 'active'
+      ? activeDeliveries
+      : tab === 'issues'
+        ? deliveries.filter((d) => isIssueLike(d.status))
+        : deliveries.filter((d) => d.status === 'delivered');
+  const filtered = baseList.filter((d) => {
     if (!q) return true;
     const addr = d.order?.deliveryAddress;
     const hay = `${d.orderId} ${addr?.fullName || ''} ${addr?.cityOrLga || addr?.cityOrLGA || ''} ${addr?.state || ''}`.toLowerCase();
@@ -94,7 +111,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'active' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'active' && styles.tabTextActive]}>
-            Active ({deliveries.filter((d) => d.status !== 'delivered' && !isIssueLike(d.status)).length})
+            Active ({activeDeliveries.length})
           </Text>
         </Pressable>
         <Pressable
@@ -115,6 +132,20 @@ export function DeliveriesScreen({
         </Pressable>
       </View>
 
+      {tab === 'active' && activeDeliveries.length >= 2 && (
+        <View style={styles.routeBanner}>
+          <View>
+            <Text style={styles.routeBannerTitle}>
+              Active Route • {activeDeliveries.length} Stops
+            </Text>
+            <Text style={styles.routeBannerSub}>
+              Complete stops in order — each stop credits separately after PIN check.
+            </Text>
+          </View>
+          <Text style={styles.routeBannerPayout}>{formatNaira(totalActivePayout)}</Text>
+        </View>
+      )}
+
       <TextInput
         style={styles.searchInput}
         placeholder="Search by order ID, customer, or city..."
@@ -134,30 +165,40 @@ export function DeliveriesScreen({
             <Text style={styles.emptySub}>Pull down to refresh your dispatch queue.</Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <Pressable style={styles.card} onPress={() => onSelectDelivery(item)}>
-            <View style={styles.cardTop}>
-              <Text style={styles.orderId}>{item.orderId}</Text>
-              <View style={styles.statusPill}>
-                <Text style={styles.statusText}>{item.status.replace('_', ' ')}</Text>
+        renderItem={({ item }) => {
+          const stopNum = tab === 'active' ? stopOrderMap.get(item.id) : undefined;
+          return (
+            <Pressable style={styles.card} onPress={() => onSelectDelivery(item)}>
+              <View style={styles.cardTop}>
+                <View style={styles.cardTitleRow}>
+                  {stopNum !== undefined && activeDeliveries.length >= 2 && (
+                    <View style={styles.stopBadge}>
+                      <Text style={styles.stopBadgeText}>Stop {stopNum}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.orderId}>{item.orderId}</Text>
+                </View>
+                <View style={styles.statusPill}>
+                  <Text style={styles.statusText}>{item.status.replace(/_/g, ' ')}</Text>
+                </View>
               </View>
-            </View>
 
-            <Text style={styles.customerName}>
-              {item.order?.deliveryAddress?.fullName || 'Shoply Customer'}
-            </Text>
-            <Text style={styles.address} numberOfLines={2}>
-              {item.order?.deliveryAddress?.streetAddress},{' '}
-              {item.order?.deliveryAddress?.cityOrLga || item.order?.deliveryAddress?.cityOrLGA},{' '}
-              {item.order?.deliveryAddress?.state}
-            </Text>
+              <Text style={styles.customerName}>
+                {item.order?.deliveryAddress?.fullName || 'Shoply Customer'}
+              </Text>
+              <Text style={styles.address} numberOfLines={2}>
+                {item.order?.deliveryAddress?.streetAddress},{' '}
+                {item.order?.deliveryAddress?.cityOrLga || item.order?.deliveryAddress?.cityOrLGA},{' '}
+                {item.order?.deliveryAddress?.state}
+              </Text>
 
-            <View style={styles.cardBottom}>
-              <Text style={styles.fee}>Fee: {formatNaira(item.riderFee)}</Text>
-              <Text style={styles.cta}>Open Details →</Text>
-            </View>
-          </Pressable>
-        )}
+              <View style={styles.cardBottom}>
+                <Text style={styles.fee}>Fee: {formatNaira(item.riderFee)}</Text>
+                <Text style={styles.cta}>Open Details →</Text>
+              </View>
+            </Pressable>
+          );
+        }}
       />
     </View>
   );
@@ -231,7 +272,6 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 16, fontWeight: '700', color: '#141414' },
   emptySub: { fontSize: 12, color: '#666', marginTop: 4 },
   searchInput: {
-    marginHorizontal: 16,
     marginBottom: 8,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
@@ -242,5 +282,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
+  routeBanner: {
+    backgroundColor: '#141414',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  routeBannerTitle: { color: '#94C83D', fontSize: 13, fontWeight: '800' },
+  routeBannerSub: { color: '#D4D4D4', fontSize: 11, marginTop: 2 },
+  routeBannerPayout: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  stopBadge: {
+    backgroundColor: '#141414',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  stopBadgeText: { color: '#94C83D', fontSize: 10, fontWeight: '800' },
 });
 
