@@ -99,7 +99,7 @@ export default function BanksRoute() {
             : undefined
         }
         onRequestOtp={
-          token
+          token && bankAccounts.length > 0
             ? async () => {
                 const res = await riderApi.requestBankChangeOtp(token, 'add_bank');
                 return res.message;
