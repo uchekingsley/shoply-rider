@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -42,7 +42,7 @@ export function DeliveriesScreen({
     issueDeliveries,
     totalActivePayout,
     stopOrderMap,
-  } = buildDeliveryQueues(deliveries);
+  } = useMemo(() => buildDeliveryQueues(deliveries), [deliveries]);
 
   const baseList =
     tab === 'active'
@@ -50,7 +50,10 @@ export function DeliveriesScreen({
       : tab === 'issues'
         ? issueDeliveries
         : completedDeliveries;
-  const filtered = filterDeliveries(baseList, search);
+  const filtered = useMemo(
+    () => filterDeliveries(baseList, search),
+    [baseList, search]
+  );
 
   const isApproved = profile?.verificationStatus === 'approved';
 

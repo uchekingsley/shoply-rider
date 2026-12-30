@@ -36,18 +36,20 @@ export function getPayoutStatusMeta(status: RiderPayoutRecord['status']): Payout
   );
 }
 
-export function computeWithdrawalBreakdown(amount: number) {
+function buildWithdrawalBreakdown(amount: number, enforceMin: boolean) {
   const safeAmount = Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
-  const fee = safeAmount >= MIN_WITHDRAWAL_NGN ? calculatePaystackTransferFee(safeAmount) : 0;
+  const shouldApplyFee = !enforceMin || safeAmount >= MIN_WITHDRAWAL_NGN;
+  const fee = shouldApplyFee ? calculatePaystackTransferFee(safeAmount) : 0;
   const netAmount = Math.max(safeAmount - fee, 0);
   return { amount: safeAmount, fee, netAmount };
 }
 
+export function computeWithdrawalBreakdown(amount: number) {
+  return buildWithdrawalBreakdown(amount, true);
+}
+
 export function computeExactWithdrawalFees(amount: number) {
-  const safeAmount = Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0;
-  const fee = calculatePaystackTransferFee(safeAmount);
-  const netAmount = Math.max(safeAmount - fee, 0);
-  return { amount: safeAmount, fee, netAmount };
+  return buildWithdrawalBreakdown(amount, false);
 }
 
 export function parseWithdrawalInput(raw: string): number {

@@ -15,6 +15,7 @@ import {
   computeWithdrawalBreakdown,
   getPayoutStatusMeta,
   mapRiderTransactions,
+  parseWithdrawalInput,
   validateWithdrawalAmount,
 } from '../utils/earningsLogic';
 import type { DeliveryAssignment, RiderProfile } from '../types/rider';
@@ -36,6 +37,10 @@ describe('formatters', () => {
     expect(parseUtcTimestamp('2026-12-30T10:00:00')).toBe(
       parseUtcTimestamp('2026-12-30T10:00:00Z')
     );
+    expect(parseUtcTimestamp('2026-12-30T10:00:00+0000')).toBe(
+      parseUtcTimestamp('2026-12-30T10:00:00Z')
+    );
+    expect(parseUtcTimestamp('   ')).toBeNull();
     expect(parseUtcTimestamp(null)).toBeNull();
   });
 
@@ -44,8 +49,15 @@ describe('formatters', () => {
     expect(computeRemainingSeconds('2020-01-01T00:00:00Z')).toBe(0);
   });
 
-  it('formats invalid dates using fallback', () => {
+  it('formats naive UTC ISO strings identically to Z-suffixed strings and uses fallback for invalid dates', () => {
+    expect(formatShortDate('2026-12-30T23:30:00')).toBe(
+      formatShortDate('2026-12-30T23:30:00Z')
+    );
+    expect(formatDateTime('2026-12-30T10:00:00')).toBe(
+      formatDateTime('2026-12-30T10:00:00Z')
+    );
     expect(formatShortDate('not-a-date', '—')).toBe('—');
+    expect(formatShortDate('   ', '—')).toBe('—');
     expect(formatDateTime(undefined, 'N/A')).toBe('N/A');
   });
 });
@@ -71,6 +83,24 @@ describe('deliveryLogic', () => {
     expect(queues.totalActivePayout).toBe(3700);
     expect(queues.completedDeliveries).toHaveLength(1);
     expect(queues.issueDeliveries).toHaveLength(1);
+  });
+
+  it('handles empty list and malformed assignedAt gracefully', () => {
+    const empty = buildDeliveryQueues([]);
+    expect(empty.activeDeliveries).toEqual([]);
+    expect(empty.completedDeliveries).toEqual([]);
+    expect(empty.issueDeliveries).toEqual([]);
+    expect(empty.totalActivePayout).toBe(0);
+    expect(empty.stopOrderMap.size).toBe(0);
+
+    const malformed = [
+      makeDelivery({ id: 'd-bad', status: 'accepted', assignedAt: 'invalid-date' }),
+      makeDelivery({ id: 'd-ok', status: 'accepted', assignedAt: '2026-12-30T10:00:00Z' }),
+    ];
+    expect(buildDeliveryQueues(malformed).activeDeliveries.map((d) => d.id)).toEqual([
+      'd-bad',
+      'd-ok',
+    ]);
   });
 
   it('filters deliveries by orderId or area and ignores expired offers', () => {
@@ -100,6 +130,12 @@ describe('deliveryLogic', () => {
 });
 
 describe('earningsLogic', () => {
+  it('parses withdrawal input by stripping non-digits', () => {
+    expect(parseWithdrawalInput('₦5,000')).toBe(5000);
+    expect(parseWithdrawalInput('abc')).toBe(0);
+    expect(parseWithdrawalInput('12500')).toBe(12500);
+  });
+
   it('computes Paystack transfer fee tiers and validates withdrawal amounts', () => {
     expect(computeWithdrawalBreakdown(300)).toEqual({ amount: 300, fee: 0, netAmount: 300 });
     expect(computeExactWithdrawalFees(5000)).toEqual({ amount: 5000, fee: 10, netAmount: 4990 });
