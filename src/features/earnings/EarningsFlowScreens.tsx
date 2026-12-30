@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  calculatePaystackTransferFee,
   DAILY_WITHDRAWAL_LIMIT_NGN,
   formatNaira,
   MIN_WITHDRAWAL_NGN,
@@ -25,6 +24,12 @@ import {
   SurfaceCard,
 } from '../../shared/components';
 import { THEME } from '../../shared/theme';
+import {
+  computeExactWithdrawalFees,
+  computeWithdrawalBreakdown,
+  parseWithdrawalInput,
+  validateWithdrawalAmount,
+} from '../../utils/earningsLogic';
 
 export interface RiderTransaction {
   id: string;
@@ -163,31 +168,18 @@ export function WithdrawalScreen({
   onContinue: (amount: number) => void;
 }) {
   const [amountText, setAmountText] = useState('');
-  const parsedAmount = Math.floor(Number(amountText.replace(/[^\d]/g, '')) || 0);
-  const fee = parsedAmount >= MIN_WITHDRAWAL_NGN ? calculatePaystackTransferFee(parsedAmount) : 0;
-  const netAmount = Math.max(parsedAmount - fee, 0);
+  const parsedAmount = parseWithdrawalInput(amountText);
+  const { fee, netAmount } = computeWithdrawalBreakdown(parsedAmount);
 
   const handleNext = () => {
-    if (!parsedAmount || parsedAmount < MIN_WITHDRAWAL_NGN) {
-      Alert.alert(
-        'Minimum Withdrawal',
-        `Minimum withdrawal is ${formatNaira(MIN_WITHDRAWAL_NGN)}.`
-      );
-      return;
-    }
-    if (parsedAmount > availableBalance) {
-      Alert.alert('Insufficient Balance', 'Amount exceeds available earnings.');
-      return;
-    }
-    if (parsedAmount > remainingDailyLimit) {
-      Alert.alert(
-        'Daily Limit Exceeded',
-        `Daily withdrawal limit is ${formatNaira(DAILY_WITHDRAWAL_LIMIT_NGN)}. Remaining today: ${formatNaira(remainingDailyLimit)}.`
-      );
-      return;
-    }
-    if (!selectedBank) {
-      Alert.alert('Bank Account Required', 'Please select or add a bank account.');
+    const check = validateWithdrawalAmount(
+      parsedAmount,
+      availableBalance,
+      remainingDailyLimit,
+      Boolean(selectedBank)
+    );
+    if (!check.ok) {
+      Alert.alert(check.title, check.message);
       return;
     }
     onContinue(parsedAmount);
@@ -596,8 +588,7 @@ export function WithdrawalConfirmScreen({
   onBack: () => void;
   onConfirm: () => void;
 }) {
-  const fee = calculatePaystackTransferFee(amount);
-  const netAmount = Math.max(amount - fee, 0);
+  const { fee, netAmount } = computeExactWithdrawalFees(amount);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -648,8 +639,7 @@ export function WithdrawalDetailsScreen({
   reference: string;
   onDone: () => void;
 }) {
-  const fee = calculatePaystackTransferFee(amount);
-  const netAmount = Math.max(amount - fee, 0);
+  const { fee, netAmount } = computeExactWithdrawalFees(amount);
 
   return (
     <StateResultView

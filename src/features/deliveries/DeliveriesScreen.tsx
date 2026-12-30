@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { formatNaira } from '../../services/api';
 import type { DeliveryAssignment, RiderProfile } from '../../types/rider';
+import { buildDeliveryQueues, filterDeliveries } from '../../utils/deliveryLogic';
 
 interface DeliveriesScreenProps {
   profile: RiderProfile | null;
@@ -35,40 +36,21 @@ export function DeliveriesScreen({
   const [tab, setTab] = useState<'active' | 'completed' | 'issues'>('active');
   const [search, setSearch] = useState('');
 
-  const isIssueLike = (s: string) =>
-    s === 'issue_reported' || s === 'rejected' || s === 'returning_to_hub' || s === 'returned_to_hub';
+  const {
+    activeDeliveries,
+    completedDeliveries,
+    issueDeliveries,
+    totalActivePayout,
+    stopOrderMap,
+  } = buildDeliveryQueues(deliveries);
 
-  const statusPriority = (s: string) => {
-    if (s === 'in_transit') return 0;
-    if (s === 'picked_up') return 1;
-    if (s === 'accepted') return 2;
-    return 3;
-  };
-
-  const activeDeliveries = deliveries
-    .filter((d) => d.status !== 'delivered' && !isIssueLike(d.status))
-    .sort((a, b) => {
-      const pDiff = statusPriority(a.status) - statusPriority(b.status);
-      if (pDiff !== 0) return pDiff;
-      return new Date(a.assignedAt).getTime() - new Date(b.assignedAt).getTime();
-    });
-  const totalActivePayout = activeDeliveries.reduce((sum, d) => sum + (d.riderFee || 0), 0);
-  const stopOrderMap = new Map<string, number>();
-  activeDeliveries.forEach((d, idx) => stopOrderMap.set(d.id, idx + 1));
-
-  const q = search.trim().toLowerCase();
   const baseList =
     tab === 'active'
       ? activeDeliveries
       : tab === 'issues'
-        ? deliveries.filter((d) => isIssueLike(d.status))
-        : deliveries.filter((d) => d.status === 'delivered');
-  const filtered = baseList.filter((d) => {
-    if (!q) return true;
-    const addr = d.order?.deliveryAddress;
-    const hay = `${d.orderId} ${addr?.fullName || ''} ${addr?.cityOrLga || addr?.cityOrLGA || ''} ${addr?.state || ''}`.toLowerCase();
-    return hay.includes(q);
-  });
+        ? issueDeliveries
+        : completedDeliveries;
+  const filtered = filterDeliveries(baseList, search);
 
   const isApproved = profile?.verificationStatus === 'approved';
 
@@ -119,7 +101,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'completed' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'completed' && styles.tabTextActive]}>
-            Completed ({deliveries.filter((d) => d.status === 'delivered').length})
+            Completed ({completedDeliveries.length})
           </Text>
         </Pressable>
         <Pressable
@@ -127,7 +109,7 @@ export function DeliveriesScreen({
           style={[styles.tab, tab === 'issues' && styles.tabActive]}
         >
           <Text style={[styles.tabText, tab === 'issues' && styles.tabTextActive]}>
-            Issues ({deliveries.filter((d) => isIssueLike(d.status)).length})
+            Issues ({issueDeliveries.length})
           </Text>
         </Pressable>
       </View>

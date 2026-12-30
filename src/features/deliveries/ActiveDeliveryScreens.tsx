@@ -36,37 +36,15 @@ import { useRiderStore } from '../../store/useRiderStore';
 import { isValidDeliveryPin, sanitizeDeliveryPin } from '../../utils/validation';
 import { THEME } from '../../shared/theme';
 import type { DeliveryAssignment } from '../../types/rider';
+import { getDeliveryDisplay } from '../../utils/deliveryLogic';
+
+export { getDeliveryDisplay };
 
 interface ActiveDeliveryProps {
   delivery: DeliveryAssignment;
   token: string;
   onUpdated: (updated: DeliveryAssignment) => void;
   onBack: () => void;
-}
-
-export function getDeliveryDisplay(delivery: DeliveryAssignment) {
-  const addr = delivery.order?.deliveryAddress;
-  const city = addr?.cityOrLga || addr?.cityOrLGA || '';
-  const dropoffAddress = addr
-    ? [addr.streetAddress, city, addr.state].filter(Boolean).join(', ')
-    : 'Customer delivery address';
-  return {
-    orderNumber: delivery.orderId.slice(0, 8).toUpperCase(),
-    payout: delivery.riderFee,
-    orderTotal: delivery.order?.total ?? 0,
-    pickupName:
-      delivery.pickupName ||
-      delivery.order?.courierHub ||
-      'Shoply Express • Ikeja Dispatch Hub',
-    pickupAddress:
-      delivery.pickupAddress ||
-      delivery.order?.courierHub ||
-      'Ikeja Dispatch Hub, Lagos',
-    customerName: addr?.fullName || 'Shoply Customer',
-    customerPhone: addr?.phoneNumber || '',
-    dropoffAddress,
-    itemsCount: delivery.order?.items?.length ?? 1,
-  };
 }
 
 // 1. AssignmentDetailsScreen

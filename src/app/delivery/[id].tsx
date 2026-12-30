@@ -18,41 +18,10 @@ import { StateResultView } from '../../shared/components';
 import { riderApi } from '../../services/api';
 import { useRiderStore } from '../../store/useRiderStore';
 import type { DeliveryAssignment } from '../../types/rider';
-
-type DeliveryStage =
-  | 'assignment'
-  | 'nav_pickup'
-  | 'arrived_pickup'
-  | 'confirm_pickup'
-  | 'in_transit'
-  | 'arrived_customer'
-  | 'pin'
-  | 'success'
-  | 'report_issue'
-  | 'issue_submitted'
-  | 'return_to_hub'
-  | 'hub_returned';
-
-function initialStageFor(delivery?: DeliveryAssignment): DeliveryStage {
-  if (!delivery) return 'assignment';
-  switch (delivery.status) {
-    case 'accepted':
-      return 'nav_pickup';
-    case 'picked_up':
-    case 'in_transit':
-      return 'in_transit';
-    case 'delivered':
-      return 'success';
-    case 'issue_reported':
-      return 'issue_submitted';
-    case 'returning_to_hub':
-      return 'return_to_hub';
-    case 'returned_to_hub':
-      return 'hub_returned';
-    default:
-      return 'assignment';
-  }
-}
+import {
+  getInitialDeliveryStage,
+  type DeliveryStage,
+} from '../../utils/deliveryLogic';
 
 export default function DeliveryFlowRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -62,7 +31,7 @@ export default function DeliveryFlowRoute() {
   const upsertDelivery = useRiderStore((s) => s.upsertDelivery);
   const refreshData = useRiderStore((s) => s.refreshData);
 
-  const [stage, setStage] = useState<DeliveryStage>(() => initialStageFor(delivery));
+  const [stage, setStage] = useState<DeliveryStage>(() => getInitialDeliveryStage(delivery));
 
   useEffect(() => {
     if (!delivery && token && id) {
@@ -70,7 +39,7 @@ export default function DeliveryFlowRoute() {
         .getDelivery(token, id)
         .then((res) => {
           upsertDelivery(res.delivery);
-          setStage(initialStageFor(res.delivery));
+          setStage(getInitialDeliveryStage(res.delivery));
         })
         .catch(() => {});
     }
@@ -180,7 +149,7 @@ export default function DeliveryFlowRoute() {
         delivery={delivery}
         token={token}
         onUpdated={handleUpdated}
-        onBack={() => setStage(initialStageFor(delivery))}
+        onBack={() => setStage(getInitialDeliveryStage(delivery))}
         onSubmitted={() => setStage('issue_submitted')}
       />
     );

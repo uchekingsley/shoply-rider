@@ -11,6 +11,8 @@ import { DAILY_WITHDRAWAL_LIMIT_NGN, formatNaira } from '../../services/api';
 import { ActionButton, SurfaceCard } from '../../shared/components';
 import { THEME } from '../../shared/theme';
 import type { DeliveryAssignment, RiderPayoutRecord, RiderProfile } from '../../types/rider';
+import { getPayoutStatusMeta } from '../../utils/earningsLogic';
+import { formatShortDate } from '../../utils/formatters';
 
 interface EarningsScreenProps {
   profile: RiderProfile | null;
@@ -25,24 +27,6 @@ interface EarningsScreenProps {
   onWithdraw?: () => void;
   onViewTransactions?: () => void;
   onManageBanks?: () => void;
-}
-
-const PAYOUT_STATUS_META: Record<
-  RiderPayoutRecord['status'],
-  { label: string; bg: string; fg: string }
-> = {
-  requested: { label: 'Awaiting Approval', bg: '#FEF3C7', fg: '#92400E' },
-  processing: { label: 'Processing', bg: '#DBEAFE', fg: '#1E40AF' },
-  success: { label: 'Paid', bg: '#D1FAE5', fg: '#065F46' },
-  failed: { label: 'Failed', bg: '#FEE2E2', fg: '#991B1B' },
-  reversed: { label: 'Reversed', bg: '#F3E8FF', fg: '#6B21A8' },
-  rejected: { label: 'Rejected', bg: '#F3F4F6', fg: '#374151' },
-};
-
-function formatShortDate(value?: string | null, fallback = '—'): string {
-  if (!value) return fallback;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? fallback : d.toLocaleDateString('en-NG');
 }
 
 export function EarningsScreen({
@@ -119,11 +103,7 @@ export function EarningsScreen({
           <Text style={styles.empty}>No withdrawal requests yet.</Text>
         ) : (
           payouts.slice(0, 10).map((p) => {
-            const meta = PAYOUT_STATUS_META[p.status] || {
-              label: p.status,
-              bg: '#F3F4F6',
-              fg: '#374151',
-            };
+            const meta = getPayoutStatusMeta(p.status);
             const net =
               typeof p.netAmount === 'number' ? p.netAmount : Math.max(p.amount - p.fee, 0);
             const reason = p.rejectionReason || p.failureReason;

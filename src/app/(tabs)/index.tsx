@@ -6,8 +6,8 @@ import {
   IncomingOfferModal,
   OfflineQueueBanner,
 } from '../../shared/components';
-import { parseUtcTimestamp } from '../../shared/components/IncomingOfferModal';
 import { useRiderStore } from '../../store/useRiderStore';
+import { findPendingOffer } from '../../utils/deliveryLogic';
 
 export default function HomeTabRoute() {
   const router = useRouter();
@@ -24,15 +24,7 @@ export default function HomeTabRoute() {
   const [dismissedOfferIds, setDismissedOfferIds] = useState<string[]>([]);
   const [togglingAvailability, setTogglingAvailability] = useState(false);
 
-  const pendingOffer =
-    profile?.isOnline && profile?.verificationStatus === 'approved'
-      ? deliveries.find((d) => {
-          if (d.status !== 'assigned' || dismissedOfferIds.includes(d.id)) return false;
-          const expiresMs = parseUtcTimestamp(d.expiresAt);
-          if (expiresMs !== null && expiresMs <= Date.now()) return false;
-          return true;
-        }) || null
-      : null;
+  const pendingOffer = findPendingOffer(deliveries, profile, dismissedOfferIds);
 
   const runToggle = async (next: boolean) => {
     if (togglingAvailability) return;

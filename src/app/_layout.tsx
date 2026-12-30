@@ -1,23 +1,16 @@
-import React, { useEffect } from 'react';
-import { AppState } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import React, { useCallback, useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ErrorBoundary } from '../shared/components/ErrorBoundary';
+import { useRiderRealtimeSync } from '../hooks/useRiderRealtimeSync';
 import {
   startAdaptiveLocationTracking,
   stopLocationTracking,
 } from '../services/locationTracker';
-import {
-  extractDeliveryIdFromNotification,
-  registerRiderPushNotifications,
-} from '../services/pushNotifications';
 import { initSentry } from '../services/sentry';
+import { ErrorBoundary } from '../shared/components/ErrorBoundary';
 import { useRiderStore } from '../store/useRiderStore';
 
 initSentry();
-
-const REALTIME_POLL_MS = 5000;
 
 export default function RootLayout() {
   const router = useRouter();
@@ -36,53 +29,23 @@ export default function RootLayout() {
     (d) => d.status === 'accepted' || d.status === 'picked_up' || d.status === 'in_transit'
   );
 
+  const handleOpenDelivery = useCallback(
+    (deliveryId: string) => {
+      router.push(`/delivery/${deliveryId}`);
+    },
+    [router]
+  );
+
   useEffect(() => {
     void bootstrapSession();
   }, [bootstrapSession]);
 
-  // Register push notifications & listen for both foreground delivery and tap deep links
-  useEffect(() => {
-    if (!token) return;
-    void registerRiderPushNotifications(token);
-
-    const receivedSub = Notifications.addNotificationReceivedListener(() => {
-      void syncDeliveries();
-    });
-
-    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      void refreshData();
-      const deliveryId = extractDeliveryIdFromNotification(response);
-      if (deliveryId) {
-        router.push(`/delivery/${deliveryId}`);
-      }
-    });
-    return () => {
-      receivedSub.remove();
-      responseSub.remove();
-    };
-  }, [token, router, syncDeliveries, refreshData]);
-
-  // Real-time foreground polling + instant refresh on app resume
-  useEffect(() => {
-    if (!token) return;
-
-    const appStateSub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        void refreshData();
-      }
-    });
-
-    const interval = setInterval(() => {
-      if (AppState.currentState === 'active') {
-        void syncDeliveries();
-      }
-    }, REALTIME_POLL_MS);
-
-    return () => {
-      appStateSub.remove();
-      clearInterval(interval);
-    };
-  }, [token, syncDeliveries, refreshData]);
+  useRiderRealtimeSync({
+    token,
+    refreshData,
+    syncDeliveries,
+    onOpenDelivery: handleOpenDelivery,
+  });
 
   // Adaptive GPS tracking while online or actively delivering
   useEffect(() => {

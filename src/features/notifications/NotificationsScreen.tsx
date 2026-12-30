@@ -13,6 +13,7 @@ import { ActionButton, HeaderBar, StatusBadge, SurfaceCard } from '../../shared/
 import { THEME } from '../../shared/theme';
 import { formatNaira } from '../../services/api';
 import type { AppNotification, DeliveryAssignment } from '../../types/rider';
+import { formatDateTime } from '../../utils/formatters';
 
 interface NotificationsScreenProps {
   notifications?: AppNotification[];
@@ -82,7 +83,7 @@ export function NotificationsScreen({
                 <Text style={styles.categoryTag}>{n.category}</Text>
               </View>
               <Text style={styles.messageText}>{n.message}</Text>
-              <Text style={styles.sub}>{new Date(n.createdAt).toLocaleString()}</Text>
+              <Text style={styles.sub}>{formatDateTime(n.createdAt)}</Text>
             </SurfaceCard>
           ))
         )
@@ -111,7 +112,7 @@ export function NotificationsScreen({
             </View>
             <Text style={styles.sub}>
               {d.order?.deliveryAddress?.cityOrLga || d.order?.deliveryAddress?.cityOrLGA},{' '}
-              {d.order?.deliveryAddress?.state} • {new Date(d.assignedAt).toLocaleString()}
+              {d.order?.deliveryAddress?.state} • {formatDateTime(d.assignedAt)}
             </Text>
           </SurfaceCard>
         ))
@@ -148,7 +149,7 @@ export function NotificationDetailsScreen({
               ? `${addr.streetAddress}, ${addr.cityOrLga || addr.cityOrLGA || ''}, ${addr.state}`
               : 'Lagos dispatch delivery'}
           </Text>
-          <Text style={styles.sub}>Assigned: {new Date(delivery.assignedAt).toLocaleString()}</Text>
+          <Text style={styles.sub}>Assigned: {formatDateTime(delivery.assignedAt)}</Text>
         </SurfaceCard>
       </ScrollView>
       <View style={styles.footer}>

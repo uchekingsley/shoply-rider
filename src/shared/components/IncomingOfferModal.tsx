@@ -6,6 +6,9 @@ import { ActionButton } from './ActionButton';
 import { SurfaceCard } from './SurfaceCard';
 import { THEME } from '../theme';
 import type { DeliveryAssignment } from '../../types/rider';
+import { computeRemainingSeconds, parseUtcTimestamp } from '../../utils/formatters';
+
+export { parseUtcTimestamp };
 
 interface IncomingOfferModalProps {
   delivery: DeliveryAssignment | null;
@@ -14,22 +17,6 @@ interface IncomingOfferModalProps {
   onDeclined: (updated: DeliveryAssignment) => void;
   onDismiss: () => void;
   onStale?: () => void;
-}
-
-export function parseUtcTimestamp(value?: string | null): number | null {
-  if (!value) return null;
-  const trimmed = value.trim();
-  // Treat naive ISO strings from backend as UTC so UTC+1 (Nigeria) doesn't shift expiry by 1 hour
-  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(trimmed);
-  const normalized = hasTz ? trimmed : `${trimmed}Z`;
-  const ms = new Date(normalized).getTime();
-  return Number.isFinite(ms) ? ms : null;
-}
-
-function computeRemainingSeconds(expiresAt?: string | null): number {
-  const target = parseUtcTimestamp(expiresAt);
-  if (target === null) return 45;
-  return Math.max(0, Math.ceil((target - Date.now()) / 1000));
 }
 
 export function IncomingOfferModal({
