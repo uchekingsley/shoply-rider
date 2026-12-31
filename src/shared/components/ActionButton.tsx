@@ -8,6 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { THEME } from '../theme';
+import { AppColors } from '../theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'dark';
 
@@ -45,8 +46,8 @@ const VARIANT_STYLES: Record<
   },
   danger: {
     container: { backgroundColor: THEME.colors.danger },
-    textColor: '#FFFFFF',
-    spinnerColor: '#FFFFFF',
+    textColor: AppColors.white,
+    spinnerColor: AppColors.white,
   },
   ghost: {
     container: { backgroundColor: 'transparent', paddingVertical: 10 },

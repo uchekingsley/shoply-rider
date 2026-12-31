@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AppColors } from '../../shared/theme';
 
 export function SplashScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
@@ -19,18 +20,18 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#141414', alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: AppColors.obsidian, alignItems: 'center', justifyContent: 'center' },
   logo: {
     width: 72,
     height: 72,
     borderRadius: 22,
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
-  logoText: { fontSize: 36, fontWeight: '900', color: '#141414' },
-  title: { fontSize: 26, fontWeight: '800', color: '#FFFFFF' },
-  sub: { fontSize: 13, color: '#A3A3A3', marginTop: 6 },
+  logoText: { fontSize: 36, fontWeight: '900', color: AppColors.obsidian },
+  title: { fontSize: 26, fontWeight: '800', color: AppColors.white },
+  sub: { fontSize: 13, color: AppColors.textSubtle, marginTop: 6 },
 });
 

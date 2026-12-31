@@ -13,6 +13,7 @@ import {
   type RouteSummary,
 } from '../../services/mapbox';
 import { THEME } from '../theme';
+import { AppColors } from '../theme';
 
 interface DeliveryMapViewProps {
   badgeText: string;
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.pill,
   },
   title: {
-    color: '#FFFFFF',
+    color: AppColors.white,
     fontSize: 18,
     fontWeight: '800',
     textAlign: 'center',
@@ -237,7 +238,7 @@ const styles = StyleSheet.create({
   },
   etaPill: {
     backgroundColor: THEME.colors.obsidian,
-    color: '#FFFFFF',
+    color: AppColors.white,
     fontSize: 11,
     fontWeight: '800',
     paddingHorizontal: 10,
@@ -257,7 +258,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   turnTextWrap: { flex: 1 },
-  turnInstruction: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  turnInstruction: { color: AppColors.white, fontSize: 12, fontWeight: '700' },
   turnMeta: { color: THEME.colors.lime, fontSize: 11, fontWeight: '800', marginTop: 2 },
   recenterBtn: {
     position: 'absolute',
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: AppColors.white,
   },
   pinInner: {
     width: 8,

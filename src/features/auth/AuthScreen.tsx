@@ -18,6 +18,7 @@ import {
   sanitizePhoneInput,
 } from '../../utils/validation';
 import type { RiderProfile, RiderUser } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface AuthScreenProps {
   onAuthenticated: (token: string, user: RiderUser, profile: RiderProfile | null) => void;
@@ -154,14 +155,14 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               <TextInput
                 style={[styles.input, styles.half]}
                 placeholder="First Name"
-                placeholderTextColor="#888"
+                placeholderTextColor={AppColors.placeholder}
                 value={firstName}
                 onChangeText={setFirstName}
               />
               <TextInput
                 style={[styles.input, styles.half]}
                 placeholder="Last Name"
-                placeholderTextColor="#888"
+                placeholderTextColor={AppColors.placeholder}
                 value={lastName}
                 onChangeText={setLastName}
               />
@@ -171,7 +172,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <TextInput
             style={styles.input}
             placeholder={mode === 'login' ? 'Email or Nigerian Phone' : 'Email Address'}
-            placeholderTextColor="#888"
+            placeholderTextColor={AppColors.placeholder}
             autoCapitalize="none"
             keyboardType="email-address"
             value={identifier}
@@ -183,7 +184,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               <TextInput
                 style={styles.input}
                 placeholder="Phone (e.g. 08031234567)"
-                placeholderTextColor="#888"
+                placeholderTextColor={AppColors.placeholder}
                 keyboardType="phone-pad"
                 value={phone}
                 onChangeText={(value) => setPhone(sanitizePhoneInput(value))}
@@ -214,7 +215,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               <TextInput
                 style={styles.input}
                 placeholder="Plate Number (e.g. LAG-402-XY)"
-                placeholderTextColor="#888"
+                placeholderTextColor={AppColors.placeholder}
                 autoCapitalize="characters"
                 value={plateNumber}
                 onChangeText={setPlateNumber}
@@ -225,7 +226,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <TextInput
             style={styles.input}
             placeholder="Password (min 6 chars)"
-            placeholderTextColor="#888"
+            placeholderTextColor={AppColors.placeholder}
             secureTextEntry
             value={password}
             onChangeText={setPassword}
@@ -237,7 +238,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             style={[styles.submitBtn, loading && { opacity: 0.6 }]}
           >
             {loading ? (
-              <ActivityIndicator color="#141414" />
+              <ActivityIndicator color={AppColors.obsidian} />
             ) : (
               <Text style={styles.submitText}>
                 {mode === 'login' ? 'Sign In to Rider' : 'Create Rider Account'}
@@ -251,74 +252,74 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#141414' },
+  root: { flex: 1, backgroundColor: AppColors.obsidian },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   hero: { alignItems: 'center', marginBottom: 24 },
   badge: {
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
-  badgeText: { fontSize: 26, fontWeight: '800', color: '#141414' },
-  title: { fontSize: 26, fontWeight: '800', color: '#FFFFFF' },
-  subtitle: { fontSize: 13, color: '#A3A3A3', marginTop: 4, textAlign: 'center' },
+  badgeText: { fontSize: 26, fontWeight: '800', color: AppColors.obsidian },
+  title: { fontSize: 26, fontWeight: '800', color: AppColors.white },
+  subtitle: { fontSize: 13, color: AppColors.textSubtle, marginTop: 4, textAlign: 'center' },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 24,
     padding: 20,
     gap: 12,
   },
   tabs: {
     flexDirection: 'row',
-    backgroundColor: '#F4F5F2',
+    backgroundColor: AppColors.bg,
     borderRadius: 12,
     padding: 4,
     marginBottom: 4,
   },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
-  tabActive: { backgroundColor: '#141414' },
-  tabText: { fontSize: 13, fontWeight: '700', color: '#555' },
-  tabTextActive: { color: '#FFFFFF' },
+  tabActive: { backgroundColor: AppColors.obsidian },
+  tabText: { fontSize: 13, fontWeight: '700', color: AppColors.mutedDark },
+  tabTextActive: { color: AppColors.white },
   errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: AppColors.dangerBg,
+    borderColor: AppColors.dangerBorder,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
   },
-  errorText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
+  errorText: { color: AppColors.dangerText, fontSize: 12, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
   input: {
-    backgroundColor: '#F4F5F2',
+    backgroundColor: AppColors.bg,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: '#141414',
+    color: AppColors.obsidian,
   },
   vehicleRow: { flexDirection: 'row', gap: 8 },
   vehicleChip: {
     flex: 1,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#F4F5F2',
+    backgroundColor: AppColors.bg,
     alignItems: 'center',
   },
-  vehicleChipActive: { backgroundColor: '#94C83D' },
-  vehicleText: { fontSize: 12, fontWeight: '700', color: '#555', textTransform: 'capitalize' },
-  vehicleTextActive: { color: '#141414' },
+  vehicleChipActive: { backgroundColor: AppColors.lime },
+  vehicleText: { fontSize: 12, fontWeight: '700', color: AppColors.mutedDark, textTransform: 'capitalize' },
+  vehicleTextActive: { color: AppColors.obsidian },
   submitBtn: {
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
   },
-  submitText: { fontSize: 15, fontWeight: '800', color: '#141414' },
+  submitText: { fontSize: 15, fontWeight: '800', color: AppColors.obsidian },
 });
 

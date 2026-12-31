@@ -25,6 +25,7 @@ import {
   SurfaceCard,
 } from '../../shared/components';
 import { THEME } from '../../shared/theme';
+import { AppColors } from '../../shared/theme';
 
 export interface RiderTransaction {
   id: string;
@@ -713,18 +714,18 @@ const styles = StyleSheet.create({
   },
   bankActionDisabled: { opacity: 0.65 },
   bankActionText: { fontSize: 12, fontWeight: '700', color: THEME.colors.obsidian },
-  bankDeleteBtn: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
+  bankDeleteBtn: { borderColor: AppColors.dangerBorderStrong, backgroundColor: AppColors.dangerBg },
   bankDeleteText: { fontSize: 12, fontWeight: '700', color: THEME.colors.danger },
   resolvingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   verifiedRow: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: THEME.radius.sm,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: AppColors.successBg,
     borderWidth: 1,
-    borderColor: '#6EE7B7',
+    borderColor: AppColors.successBorder,
   },
-  verifiedText: { fontSize: 12, fontWeight: '700', color: '#065F46' },
+  verifiedText: { fontSize: 12, fontWeight: '700', color: AppColors.successText },
   resolveErrorText: { fontSize: 12, fontWeight: '600', color: THEME.colors.danger },
   formGap: { gap: THEME.spacing.md },
   detailRow: {

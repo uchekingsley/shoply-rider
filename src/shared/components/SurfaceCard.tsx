@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { THEME } from '../theme';
+import { AppColors } from '../theme';
 
 interface SurfaceCardProps {
   children: React.ReactNode;
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   labelDark: {
-    color: '#9CA3AF',
+    color: AppColors.mutedLight,
   },
 });
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppColors } from '../../shared/theme';
 
 interface WelcomeScreenProps {
   onRegister: () => void;
@@ -30,27 +31,27 @@ export function WelcomeScreen({ onRegister, onLogin }: WelcomeScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#141414', justifyContent: 'center', padding: 24 },
+  root: { flex: 1, backgroundColor: AppColors.obsidian, justifyContent: 'center', padding: 24 },
   logo: {
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
-  logoText: { fontSize: 28, fontWeight: '900', color: '#141414' },
-  title: { fontSize: 28, fontWeight: '800', color: '#FFFFFF' },
-  sub: { fontSize: 14, color: '#A3A3A3', marginTop: 8, lineHeight: 20 },
+  logoText: { fontSize: 28, fontWeight: '900', color: AppColors.obsidian },
+  title: { fontSize: 28, fontWeight: '800', color: AppColors.white },
+  sub: { fontSize: 14, color: AppColors.textSubtle, marginTop: 8, lineHeight: 20 },
   actions: { marginTop: 32, gap: 12 },
   primaryBtn: {
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: 'center',
   },
-  primaryText: { color: '#141414', fontSize: 15, fontWeight: '800' },
+  primaryText: { color: AppColors.obsidian, fontSize: 15, fontWeight: '800' },
   secondaryBtn: {
     borderRadius: 14,
     paddingVertical: 15,
@@ -58,6 +59,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.25)',
   },
-  secondaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  secondaryText: { color: AppColors.white, fontSize: 15, fontWeight: '700' },
 });
 

@@ -36,6 +36,7 @@ import { useRiderStore } from '../../store/useRiderStore';
 import { isValidDeliveryPin, sanitizeDeliveryPin } from '../../utils/validation';
 import { THEME } from '../../shared/theme';
 import type { DeliveryAssignment } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface ActiveDeliveryProps {
   delivery: DeliveryAssignment;
@@ -783,7 +784,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radius.pill,
     marginBottom: 12,
   },
-  mapTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  mapTitle: { color: AppColors.white, fontSize: 18, fontWeight: '800', textAlign: 'center' },
   mapSub: { color: THEME.colors.lightText, fontSize: 13, textAlign: 'center', marginTop: 4 },
   statusHeroTitle: {
     fontSize: 18,

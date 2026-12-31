@@ -11,6 +11,7 @@ import { DAILY_WITHDRAWAL_LIMIT_NGN, formatNaira } from '../../services/api';
 import { ActionButton, SurfaceCard } from '../../shared/components';
 import { THEME } from '../../shared/theme';
 import type { DeliveryAssignment, RiderPayoutRecord, RiderProfile } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface EarningsScreenProps {
   profile: RiderProfile | null;
@@ -31,12 +32,12 @@ const PAYOUT_STATUS_META: Record<
   RiderPayoutRecord['status'],
   { label: string; bg: string; fg: string }
 > = {
-  requested: { label: 'Awaiting Approval', bg: '#FEF3C7', fg: '#92400E' },
-  processing: { label: 'Processing', bg: '#DBEAFE', fg: '#1E40AF' },
-  success: { label: 'Paid', bg: '#D1FAE5', fg: '#065F46' },
-  failed: { label: 'Failed', bg: '#FEE2E2', fg: '#991B1B' },
-  reversed: { label: 'Reversed', bg: '#F3E8FF', fg: '#6B21A8' },
-  rejected: { label: 'Rejected', bg: '#F3F4F6', fg: '#374151' },
+  requested: { label: 'Awaiting Approval', bg: AppColors.warningBg, fg: AppColors.warningText },
+  processing: { label: 'Processing', bg: AppColors.infoBg, fg: AppColors.infoText },
+  success: { label: 'Paid', bg: AppColors.successPillBg, fg: AppColors.successText },
+  failed: { label: 'Failed', bg: AppColors.dangerSoft, fg: AppColors.dangerTextDark },
+  reversed: { label: 'Reversed', bg: AppColors.purpleBg, fg: AppColors.purpleText },
+  rejected: { label: 'Rejected', bg: AppColors.neutralBg, fg: AppColors.textSecondary },
 };
 
 function formatShortDate(value?: string | null, fallback = '—'): string {
@@ -121,8 +122,8 @@ export function EarningsScreen({
           payouts.slice(0, 10).map((p) => {
             const meta = PAYOUT_STATUS_META[p.status] || {
               label: p.status,
-              bg: '#F3F4F6',
-              fg: '#374151',
+              bg: AppColors.neutralBg,
+              fg: AppColors.textSecondary,
             };
             const net =
               typeof p.netAmount === 'number' ? p.netAmount : Math.max(p.amount - p.fee, 0);
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: THEME.colors.bg },
   content: { padding: THEME.spacing.lg, gap: 14, paddingBottom: 28 },
   pageTitle: { fontSize: 22, fontWeight: '800', color: THEME.colors.obsidian },
-  heroLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
+  heroLabel: { color: AppColors.textSubtle, fontSize: 12, fontWeight: '600' },
   heroValue: { color: THEME.colors.lime, fontSize: 32, fontWeight: '800', marginTop: 4 },
   heroSub: { color: THEME.colors.lightText, fontSize: 12, marginTop: 2 },
   breakdownRow: {
@@ -193,8 +194,8 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255,255,255,0.12)',
   },
   breakdownCell: { flex: 1 },
-  breakdownLabel: { color: '#A3A3A3', fontSize: 11, fontWeight: '600' },
-  breakdownVal: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 2 },
+  breakdownLabel: { color: AppColors.textSubtle, fontSize: 11, fontWeight: '600' },
+  breakdownVal: { color: AppColors.white, fontSize: 13, fontWeight: '800', marginTop: 2 },
   withdrawBtn: { marginTop: 14 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickBtn: {

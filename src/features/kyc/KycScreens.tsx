@@ -22,6 +22,7 @@ import {
   type PickedImage,
 } from '../../services/mediaUpload';
 import type { RiderProfile, RiderUser } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 export type KycDocumentsDraft = KycImageMap;
 
@@ -175,7 +176,7 @@ export function VehicleInfoScreen({
         <View style={styles.row}>
           {(['motorcycle', 'bicycle', 'car', 'van'] as const).map((v) => (
             <Pressable key={v} onPress={() => onChange({ vehicleType: v })} style={[styles.chip, draft.vehicleType === v && styles.chipActive]}>
-              <Text style={[styles.chipText, draft.vehicleType === v && { color: '#141414' }]}>{v}</Text>
+              <Text style={[styles.chipText, draft.vehicleType === v && { color: AppColors.obsidian }]}>{v}</Text>
             </Pressable>
           ))}
         </View>
@@ -250,7 +251,7 @@ export function DocumentVerifyScreen({
           style={[styles.btn, loading && styles.btnDisabled]}
         >
           {loading ? (
-            <ActivityIndicator color="#141414" />
+            <ActivityIndicator color={AppColors.obsidian} />
           ) : (
             <Text style={styles.btnText}>Review Application →</Text>
           )}
@@ -318,7 +319,7 @@ export function ReviewApplicationScreen({
           </View>
         </View>
         <Pressable onPress={handleSubmit} disabled={loading} style={styles.btn}>
-          {loading ? <ActivityIndicator color="#141414" /> : <Text style={styles.btnText}>Submit Application</Text>}
+          {loading ? <ActivityIndicator color={AppColors.obsidian} /> : <Text style={styles.btnText}>Submit Application</Text>}
         </Pressable>
       </View>
     </View>
@@ -327,10 +328,10 @@ export function ReviewApplicationScreen({
 
 export function ApplicationSubmittedScreen({ onCheckStatus }: { onCheckStatus: () => void }) {
   return (
-    <View style={[styles.root, { backgroundColor: '#141414', justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+    <View style={[styles.root, { backgroundColor: AppColors.obsidian, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
       <Text style={styles.pill}>✓ Submitted</Text>
-      <Text style={[styles.title, { color: '#FFFFFF', marginTop: 12 }]}>Application Received</Text>
-      <Text style={[styles.sub, { color: '#A3A3A3', textAlign: 'center', marginTop: 6 }]}>Our dispatch team is reviewing your documents.</Text>
+      <Text style={[styles.title, { color: AppColors.white, marginTop: 12 }]}>Application Received</Text>
+      <Text style={[styles.sub, { color: AppColors.textSubtle, textAlign: 'center', marginTop: 6 }]}>Our dispatch team is reviewing your documents.</Text>
       <Pressable onPress={onCheckStatus} style={[styles.btn, { width: '100%', marginTop: 20 }]}>
         <Text style={styles.btnText}>Check Status</Text>
       </Pressable>
@@ -351,8 +352,8 @@ export function VerificationPendingScreen({
   return (
     <View style={styles.root}>
       <View style={styles.content}>
-        <View style={[styles.card, { backgroundColor: '#141414' }]}>
-          <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>
+        <View style={[styles.card, { backgroundColor: AppColors.obsidian }]}>
+          <Text style={[styles.cardTitle, { color: AppColors.white }]}>
             {isRejected ? 'Verification Rejected' : 'Verification Pending'}
           </Text>
         </View>
@@ -360,12 +361,12 @@ export function VerificationPendingScreen({
           style={[
             styles.card,
             {
-              backgroundColor: isRejected ? '#FEE2E2' : '#FEF3C7',
-              borderColor: isRejected ? '#FCA5A5' : '#FDE68A',
+              backgroundColor: isRejected ? AppColors.dangerSoft : AppColors.warningBg,
+              borderColor: isRejected ? AppColors.dangerBorderStrong : AppColors.warningBorder,
             },
           ]}
         >
-          <Text style={{ color: isRejected ? '#991B1B' : '#92400E', fontSize: 13, fontWeight: '600' }}>
+          <Text style={{ color: isRejected ? AppColors.dangerTextDark : AppColors.warningText, fontSize: 13, fontWeight: '600' }}>
             {isRejected && profile?.rejectionReason
               ? `Reason: ${profile.rejectionReason}`
               : 'Your rider profile is under admin review. You can enter the app and go online once approved.'}
@@ -374,9 +375,9 @@ export function VerificationPendingScreen({
         {onReupload ? (
           <Pressable
             onPress={onReupload}
-            style={[styles.btn, { backgroundColor: '#141414' }]}
+            style={[styles.btn, { backgroundColor: AppColors.obsidian }]}
           >
-            <Text style={[styles.btnText, { color: '#94C83D' }]}>
+            <Text style={[styles.btnText, { color: AppColors.lime }]}>
               {isRejected ? 'Re-upload KYC Documents' : 'Update KYC Documents'}
             </Text>
           </Pressable>
@@ -388,22 +389,22 @@ export function VerificationPendingScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F5F2' },
+  root: { flex: 1, backgroundColor: AppColors.bg },
   content: { padding: 20, gap: 12, flexGrow: 1, justifyContent: 'center' },
-  back: { fontSize: 13, fontWeight: '700', color: '#141414' },
-  title: { fontSize: 24, fontWeight: '800', color: '#141414' },
-  sub: { fontSize: 13, color: '#666' },
+  back: { fontSize: 13, fontWeight: '700', color: AppColors.obsidian },
+  title: { fontSize: 24, fontWeight: '800', color: AppColors.obsidian },
+  sub: { fontSize: 13, color: AppColors.mutedMedium },
   row: { flexDirection: 'row', gap: 10 },
-  input: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 13, fontSize: 14 },
-  chip: { flex: 1, backgroundColor: '#FFFFFF', paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
-  chipActive: { backgroundColor: '#94C83D' },
-  chipText: { fontSize: 12, fontWeight: '700', color: '#666', textTransform: 'capitalize' },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#141414' },
-  pill: { backgroundColor: '#ECFCCB', color: '#3F6212', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, fontSize: 11, fontWeight: '800' },
-  btn: { backgroundColor: '#94C83D', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
+  input: { backgroundColor: AppColors.white, borderRadius: 12, padding: 13, fontSize: 14 },
+  chip: { flex: 1, backgroundColor: AppColors.white, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  chipActive: { backgroundColor: AppColors.lime },
+  chipText: { fontSize: 12, fontWeight: '700', color: AppColors.mutedMedium, textTransform: 'capitalize' },
+  card: { backgroundColor: AppColors.white, borderRadius: 16, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: AppColors.border },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: AppColors.obsidian },
+  pill: { backgroundColor: AppColors.limeBg, color: AppColors.limeTextDark, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, fontSize: 11, fontWeight: '800' },
+  btn: { backgroundColor: AppColors.lime, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
   btnDisabled: { opacity: 0.65 },
-  btnText: { color: '#141414', fontSize: 14, fontWeight: '800' },
-  error: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
+  btnText: { color: AppColors.obsidian, fontSize: 14, fontWeight: '800' },
+  error: { color: AppColors.dangerText, fontSize: 12, fontWeight: '600' },
 });
 
