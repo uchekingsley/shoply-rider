@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { DAILY_WITHDRAWAL_LIMIT_NGN, formatNaira } from '../../services/api';
 import { ActionButton, SurfaceCard } from '../../shared/components';
-import { THEME } from '../../shared/theme';
+import { AppColors, THEME } from '../../shared/theme';
 import type { DeliveryAssignment, RiderPayoutRecord, RiderProfile } from '../../types/rider';
-import { AppColors } from '../../shared/theme';
+import { getPayoutStatusMeta } from '../../utils/earningsLogic';
+import { formatShortDate } from '../../utils/formatters';
 
 interface EarningsScreenProps {
   profile: RiderProfile | null;
@@ -26,24 +27,6 @@ interface EarningsScreenProps {
   onWithdraw?: () => void;
   onViewTransactions?: () => void;
   onManageBanks?: () => void;
-}
-
-const PAYOUT_STATUS_META: Record<
-  RiderPayoutRecord['status'],
-  { label: string; bg: string; fg: string }
-> = {
-  requested: { label: 'Awaiting Approval', bg: AppColors.warningBg, fg: AppColors.warningText },
-  processing: { label: 'Processing', bg: AppColors.infoBg, fg: AppColors.infoText },
-  success: { label: 'Paid', bg: AppColors.successPillBg, fg: AppColors.successText },
-  failed: { label: 'Failed', bg: AppColors.dangerSoft, fg: AppColors.dangerTextDark },
-  reversed: { label: 'Reversed', bg: AppColors.purpleBg, fg: AppColors.purpleText },
-  rejected: { label: 'Rejected', bg: AppColors.neutralBg, fg: AppColors.textSecondary },
-};
-
-function formatShortDate(value?: string | null, fallback = '—'): string {
-  if (!value) return fallback;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? fallback : d.toLocaleDateString('en-NG');
 }
 
 export function EarningsScreen({
@@ -120,11 +103,7 @@ export function EarningsScreen({
           <Text style={styles.empty}>No withdrawal requests yet.</Text>
         ) : (
           payouts.slice(0, 10).map((p) => {
-            const meta = PAYOUT_STATUS_META[p.status] || {
-              label: p.status,
-              bg: AppColors.neutralBg,
-              fg: AppColors.textSecondary,
-            };
+            const meta = getPayoutStatusMeta(p.status);
             const net =
               typeof p.netAmount === 'number' ? p.netAmount : Math.max(p.amount - p.fee, 0);
             const reason = p.rejectionReason || p.failureReason;
