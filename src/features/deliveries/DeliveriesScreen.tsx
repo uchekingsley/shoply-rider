@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { formatNaira } from '../../services/api';
 import type { DeliveryAssignment, RiderProfile } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 import { buildDeliveryQueues, filterDeliveries } from '../../utils/deliveryLogic';
 
 interface DeliveriesScreenProps {
@@ -69,14 +70,14 @@ export function DeliveriesScreen({
         </View>
         <View style={styles.switchWrap}>
           {togglingAvailability ? (
-            <ActivityIndicator size="small" color="#94C83D" />
+            <ActivityIndicator size="small" color={AppColors.lime} />
           ) : null}
           <Switch
             value={Boolean(profile?.isOnline)}
             onValueChange={onToggleOnline}
             disabled={!isApproved || togglingAvailability}
-            trackColor={{ false: '#333', true: '#94C83D' }}
-            thumbColor="#FFFFFF"
+            trackColor={{ false: AppColors.textDark, true: AppColors.lime }}
+            thumbColor={AppColors.white}
           />
         </View>
       </View>
@@ -134,7 +135,7 @@ export function DeliveriesScreen({
       <TextInput
         style={styles.searchInput}
         placeholder="Search by order ID, customer, or city..."
-        placeholderTextColor="#6B7280"
+        placeholderTextColor={AppColors.muted}
         value={search}
         onChangeText={setSearch}
       />
@@ -190,9 +191,9 @@ export function DeliveriesScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F5F2', paddingHorizontal: 16, paddingTop: 12 },
+  root: { flex: 1, backgroundColor: AppColors.bg, paddingHorizontal: 16, paddingTop: 12 },
   headerCard: {
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     borderRadius: 20,
     padding: 18,
     flexDirection: 'row',
@@ -201,47 +202,47 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
-  headerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 2 },
+  headerLabel: { color: AppColors.textSubtle, fontSize: 12, fontWeight: '600' },
+  headerTitle: { color: AppColors.white, fontSize: 18, fontWeight: '800', marginTop: 2 },
   pendingBanner: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: AppColors.warningBg,
+    borderColor: AppColors.warningBorder,
     borderWidth: 1,
     borderRadius: 14,
     padding: 12,
     marginBottom: 12,
   },
-  pendingText: { color: '#92400E', fontSize: 12, fontWeight: '600' },
+  pendingText: { color: AppColors.warningText, fontSize: 12, fontWeight: '600' },
   tabs: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 14,
     padding: 4,
     marginBottom: 12,
   },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
-  tabActive: { backgroundColor: '#94C83D' },
-  tabText: { fontSize: 13, fontWeight: '700', color: '#666' },
-  tabTextActive: { color: '#141414' },
+  tabActive: { backgroundColor: AppColors.lime },
+  tabText: { fontSize: 13, fontWeight: '700', color: AppColors.mutedMedium },
+  tabTextActive: { color: AppColors.obsidian },
   list: { paddingBottom: 24, gap: 12 },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderId: { fontSize: 15, fontWeight: '800', color: '#141414' },
+  orderId: { fontSize: 15, fontWeight: '800', color: AppColors.obsidian },
   statusPill: {
-    backgroundColor: '#ECFCCB',
+    backgroundColor: AppColors.limeBg,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  statusText: { fontSize: 11, fontWeight: '700', color: '#3F6212', textTransform: 'capitalize' },
-  customerName: { fontSize: 14, fontWeight: '700', color: '#141414', marginTop: 8 },
-  address: { fontSize: 12, color: '#555', marginTop: 2 },
+  statusText: { fontSize: 11, fontWeight: '700', color: AppColors.limeTextDark, textTransform: 'capitalize' },
+  customerName: { fontSize: 14, fontWeight: '700', color: AppColors.obsidian, marginTop: 8 },
+  address: { fontSize: 12, color: AppColors.mutedDark, marginTop: 2 },
   cardBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -249,26 +250,26 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: AppColors.neutralBg,
   },
-  fee: { fontSize: 13, fontWeight: '800', color: '#141414' },
-  cta: { fontSize: 12, fontWeight: '700', color: '#4D7C0F' },
+  fee: { fontSize: 13, fontWeight: '800', color: AppColors.obsidian },
+  cta: { fontSize: 12, fontWeight: '700', color: AppColors.limeText },
   empty: { paddingVertical: 48, alignItems: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#141414' },
-  emptySub: { fontSize: 12, color: '#666', marginTop: 4 },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: AppColors.obsidian },
+  emptySub: { fontSize: 12, color: AppColors.mutedMedium, marginTop: 4 },
   searchInput: {
     marginBottom: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#141414',
+    color: AppColors.obsidian,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
   routeBanner: {
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -278,16 +279,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  routeBannerTitle: { color: '#94C83D', fontSize: 13, fontWeight: '800' },
-  routeBannerSub: { color: '#D4D4D4', fontSize: 11, marginTop: 2 },
-  routeBannerPayout: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  routeBannerTitle: { color: AppColors.lime, fontSize: 13, fontWeight: '800' },
+  routeBannerSub: { color: AppColors.borderLight, fontSize: 11, marginTop: 2 },
+  routeBannerPayout: { color: AppColors.white, fontSize: 16, fontWeight: '900' },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   stopBadge: {
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
-  stopBadgeText: { color: '#94C83D', fontSize: 10, fontWeight: '800' },
+  stopBadgeText: { color: AppColors.lime, fontSize: 10, fontWeight: '800' },
 });
 

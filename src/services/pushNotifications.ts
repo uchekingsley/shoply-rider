@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { riderApi } from './api';
+import { AppColors } from '../shared/theme';
 
 export const DELIVERY_NOTIFICATION_CHANNEL = 'deliveries';
 
@@ -33,7 +34,7 @@ export async function registerRiderPushNotifications(authToken: string): Promise
       name: 'Delivery Assignments',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#94C83D',
+      lightColor: AppColors.lime,
       sound: 'default',
     });
   }

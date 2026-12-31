@@ -5,6 +5,7 @@ import { DEFAULT_LAGOS_HUB } from '../../services/mapbox';
 import { DeliveryMapView } from '../../shared/components';
 import { useRiderStore } from '../../store/useRiderStore';
 import type { DeliveryAssignment, RiderProfile, RiderUser } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface HomeScreenProps {
   user: RiderUser | null;
@@ -62,14 +63,14 @@ export function HomeScreen({
         </View>
         <View style={styles.switchWrap}>
           {togglingAvailability ? (
-            <ActivityIndicator size="small" color="#94C83D" />
+            <ActivityIndicator size="small" color={AppColors.lime} />
           ) : null}
           <Switch
             value={Boolean(profile?.isOnline)}
             onValueChange={onToggleOnline}
             disabled={!isApproved || togglingAvailability}
-            trackColor={{ false: '#333', true: '#94C83D' }}
-            thumbColor="#FFFFFF"
+            trackColor={{ false: AppColors.textDark, true: AppColors.lime }}
+            thumbColor={AppColors.white}
           />
         </View>
       </View>
@@ -134,22 +135,22 @@ export function HomeScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F5F2' },
+  root: { flex: 1, backgroundColor: AppColors.bg },
   content: { padding: 16, gap: 14, paddingBottom: 24 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  greeting: { fontSize: 12, color: '#666', fontWeight: '600' },
-  name: { fontSize: 22, fontWeight: '800', color: '#141414' },
+  greeting: { fontSize: 12, color: AppColors.mutedMedium, fontWeight: '600' },
+  name: { fontSize: 22, fontWeight: '800', color: AppColors.obsidian },
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 999,
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: '#94C83D', fontWeight: '800', fontSize: 15 },
+  avatarText: { color: AppColors.lime, fontWeight: '800', fontSize: 15 },
   darkCard: {
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     borderRadius: 20,
     padding: 18,
     flexDirection: 'row',
@@ -157,59 +158,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  darkLabel: { color: '#A3A3A3', fontSize: 11, fontWeight: '600' },
-  darkTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginTop: 2 },
-  darkSub: { color: '#94C83D', fontSize: 11, fontWeight: '600', marginTop: 4, textTransform: 'capitalize' },
+  darkLabel: { color: AppColors.textSubtle, fontSize: 11, fontWeight: '600' },
+  darkTitle: { color: AppColors.white, fontSize: 18, fontWeight: '800', marginTop: 2 },
+  darkSub: { color: AppColors.lime, fontSize: 11, fontWeight: '600', marginTop: 4, textTransform: 'capitalize' },
   warnBanner: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: AppColors.warningBg,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: AppColors.warningBorder,
   },
-  warnText: { color: '#92400E', fontSize: 12, fontWeight: '600' },
+  warnText: { color: AppColors.warningText, fontSize: 12, fontWeight: '600' },
   kpiRow: { flexDirection: 'row', gap: 10 },
   kpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
-  kpiLabel: { fontSize: 12, color: '#666', fontWeight: '600' },
-  kpiValue: { fontSize: 22, fontWeight: '800', color: '#141414', marginTop: 4 },
+  kpiLabel: { fontSize: 12, color: AppColors.mutedMedium, fontWeight: '600' },
+  kpiValue: { fontSize: 22, fontWeight: '800', color: AppColors.obsidian, marginTop: 4 },
   assignCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: '#94C83D',
+    borderColor: AppColors.lime,
     gap: 6,
   },
   assignTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pill: { backgroundColor: '#ECFCCB', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  pillText: { fontSize: 11, fontWeight: '700', color: '#3F6212', textTransform: 'capitalize' },
-  fee: { fontSize: 15, fontWeight: '800', color: '#141414' },
-  assignOrder: { fontSize: 16, fontWeight: '800', color: '#141414', marginTop: 4 },
-  assignAddr: { fontSize: 12, color: '#555' },
+  pill: { backgroundColor: AppColors.limeBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  pillText: { fontSize: 11, fontWeight: '700', color: AppColors.limeTextDark, textTransform: 'capitalize' },
+  fee: { fontSize: 15, fontWeight: '800', color: AppColors.obsidian },
+  assignOrder: { fontSize: 16, fontWeight: '800', color: AppColors.obsidian, marginTop: 4 },
+  assignAddr: { fontSize: 12, color: AppColors.mutedDark },
   ctaBtn: {
     marginTop: 8,
-    backgroundColor: '#94C83D',
+    backgroundColor: AppColors.lime,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  ctaText: { color: '#141414', fontSize: 13, fontWeight: '800' },
+  ctaText: { color: AppColors.obsidian, fontSize: 13, fontWeight: '800' },
   emptyCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 18,
     padding: 22,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: '#141414' },
-  emptySub: { fontSize: 12, color: '#666', marginTop: 4, textAlign: 'center' },
+  emptyTitle: { fontSize: 15, fontWeight: '700', color: AppColors.obsidian },
+  emptySub: { fontSize: 12, color: AppColors.mutedMedium, marginTop: 4, textAlign: 'center' },
 });
 

@@ -13,6 +13,7 @@ import { ActionButton, HeaderBar, StatusBadge, SurfaceCard } from '../../shared/
 import { THEME } from '../../shared/theme';
 import { formatNaira } from '../../services/api';
 import type { AppNotification, DeliveryAssignment } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 import { formatDateTime } from '../../utils/formatters';
 
 interface NotificationsScreenProps {
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
   messageText: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: 4, lineHeight: 18 },
   title: { fontSize: 14, fontWeight: '700', color: THEME.colors.obsidian, flex: 1 },
   sub: { fontSize: 12, color: THEME.colors.muted, marginTop: 4 },
-  darkTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },
+  darkTitle: { fontSize: 18, fontWeight: '800', color: AppColors.white },
   darkSub: { fontSize: 13, color: THEME.colors.lime, fontWeight: '700', marginTop: 4 },
   mt8: { marginTop: 8 },
   footer: {

@@ -4,6 +4,7 @@ import {
   formatNaira,
   MIN_WITHDRAWAL_NGN,
 } from '../services/api';
+import { AppColors } from '../shared/theme';
 import type {
   DeliveryAssignment,
   RiderPayoutRecord,
@@ -18,20 +19,20 @@ export interface PayoutStatusMeta {
 }
 
 export const PAYOUT_STATUS_META: Record<RiderPayoutRecord['status'], PayoutStatusMeta> = {
-  requested: { label: 'Awaiting Approval', bg: '#FEF3C7', fg: '#92400E' },
-  processing: { label: 'Processing', bg: '#DBEAFE', fg: '#1E40AF' },
-  success: { label: 'Paid', bg: '#D1FAE5', fg: '#065F46' },
-  failed: { label: 'Failed', bg: '#FEE2E2', fg: '#991B1B' },
-  reversed: { label: 'Reversed', bg: '#F3E8FF', fg: '#6B21A8' },
-  rejected: { label: 'Rejected', bg: '#F3F4F6', fg: '#374151' },
+  requested: { label: 'Awaiting Approval', bg: AppColors.warningBg, fg: AppColors.warningText },
+  processing: { label: 'Processing', bg: AppColors.infoBg, fg: AppColors.infoText },
+  success: { label: 'Paid', bg: AppColors.successPillBg, fg: AppColors.successText },
+  failed: { label: 'Failed', bg: AppColors.dangerSoft, fg: AppColors.dangerTextDark },
+  reversed: { label: 'Reversed', bg: AppColors.purpleBg, fg: AppColors.purpleText },
+  rejected: { label: 'Rejected', bg: AppColors.neutralBg, fg: AppColors.textSecondary },
 };
 
 export function getPayoutStatusMeta(status: RiderPayoutRecord['status']): PayoutStatusMeta {
   return (
     PAYOUT_STATUS_META[status] || {
       label: status,
-      bg: '#F3F4F6',
-      fg: '#374151',
+      bg: AppColors.neutralBg,
+      fg: AppColors.textSecondary,
     }
   );
 }

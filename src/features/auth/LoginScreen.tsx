@@ -10,6 +10,7 @@ import {
 import { riderApi } from '../../services/api';
 import { isValidEmailOrNigerianPhone } from '../../utils/validation';
 import type { RiderProfile, RiderUser } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface LoginScreenProps {
   onBack: () => void;
@@ -79,7 +80,7 @@ export function LoginScreen({ onBack, onForgotPassword, onSuccess }: LoginScreen
           style={[styles.btn, loading && { opacity: 0.6 }]}
         >
           {loading ? (
-            <ActivityIndicator color="#141414" />
+            <ActivityIndicator color={AppColors.obsidian} />
           ) : (
             <Text style={styles.btnText}>Sign In</Text>
           )}
@@ -90,15 +91,15 @@ export function LoginScreen({ onBack, onForgotPassword, onSuccess }: LoginScreen
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#141414', padding: 20, justifyContent: 'center', gap: 10 },
-  back: { color: '#94C83D', fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  title: { fontSize: 26, fontWeight: '800', color: '#FFFFFF' },
-  sub: { fontSize: 13, color: '#A3A3A3', marginBottom: 10 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, gap: 12 },
-  error: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
-  input: { backgroundColor: '#F4F5F2', borderRadius: 12, padding: 12, fontSize: 14 },
-  forgot: { textAlign: 'right', color: '#4D7C0F', fontSize: 12, fontWeight: '700' },
-  btn: { backgroundColor: '#94C83D', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  btnText: { color: '#141414', fontSize: 14, fontWeight: '800' },
+  root: { flex: 1, backgroundColor: AppColors.obsidian, padding: 20, justifyContent: 'center', gap: 10 },
+  back: { color: AppColors.lime, fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  title: { fontSize: 26, fontWeight: '800', color: AppColors.white },
+  sub: { fontSize: 13, color: AppColors.textSubtle, marginBottom: 10 },
+  card: { backgroundColor: AppColors.white, borderRadius: 20, padding: 18, gap: 12 },
+  error: { color: AppColors.dangerText, fontSize: 12, fontWeight: '600' },
+  input: { backgroundColor: AppColors.bg, borderRadius: 12, padding: 12, fontSize: 14 },
+  forgot: { textAlign: 'right', color: AppColors.limeText, fontSize: 12, fontWeight: '700' },
+  btn: { backgroundColor: AppColors.lime, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  btnText: { color: AppColors.obsidian, fontSize: 14, fontWeight: '800' },
 });
 

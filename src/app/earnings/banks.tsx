@@ -18,6 +18,7 @@ import { riderApi } from '../../services/api';
 import { FormField } from '../../shared/components';
 import { THEME } from '../../shared/theme';
 import { useRiderStore } from '../../store/useRiderStore';
+import { AppColors } from '../../shared/theme';
 
 export default function BanksRoute() {
   const router = useRouter();
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   otpBtnText: { fontSize: 13, fontWeight: '700', color: THEME.colors.obsidian },
-  sentText: { fontSize: 12, fontWeight: '700', color: '#065F46' },
+  sentText: { fontSize: 12, fontWeight: '700', color: AppColors.successText },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: {
     flex: 1,

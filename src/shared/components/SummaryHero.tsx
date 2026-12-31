@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { THEME } from '../theme';
+import { AppColors } from '../theme';
 
 interface SummaryHeroProps {
   label: string;
@@ -26,7 +27,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   label: {
-    color: '#9CA3AF',
+    color: AppColors.mutedLight,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,

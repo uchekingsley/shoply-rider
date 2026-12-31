@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { riderApi } from './api';
 import { getSecureItem } from '../shared/storage/secureStorage';
+import { AppColors } from '../shared/theme';
 
 export const RIDER_BG_LOCATION_TASK = 'SHOPLY_RIDER_BG_LOCATION';
 const TOKEN_KEY = 'shoply_rider_jwt';
@@ -84,7 +85,7 @@ export async function startAdaptiveLocationTracking({
           foregroundService: {
             notificationTitle: 'Shoply Rider Online',
             notificationBody: 'Sharing live delivery location while on shift.',
-            notificationColor: '#94C83D',
+            notificationColor: AppColors.lime,
           },
         });
       }

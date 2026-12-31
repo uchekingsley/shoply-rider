@@ -13,6 +13,7 @@ import {
 import { formatNaira, riderApi } from '../../services/api';
 import { isValidDeliveryPin, sanitizeDeliveryPin } from '../../utils/validation';
 import type { DeliveryAssignment } from '../../types/rider';
+import { AppColors } from '../../shared/theme';
 
 interface DeliveryDetailScreenProps {
   token: string;
@@ -101,7 +102,7 @@ export function DeliveryDetailScreen({
             style={[styles.btn, styles.btnDanger, busy && styles.btnBusy]}
           >
             {busy ? (
-              <ActivityIndicator size="small" color="#B91C1C" />
+              <ActivityIndicator size="small" color={AppColors.dangerText} />
             ) : (
               <Text style={styles.btnDangerText}>Reject</Text>
             )}
@@ -112,7 +113,7 @@ export function DeliveryDetailScreen({
             style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
           >
             {busy ? (
-              <ActivityIndicator size="small" color="#141414" />
+              <ActivityIndicator size="small" color={AppColors.obsidian} />
             ) : (
               <Text style={styles.btnPrimaryText}>Accept Delivery</Text>
             )}
@@ -127,7 +128,7 @@ export function DeliveryDetailScreen({
           style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
         >
           {busy ? (
-            <ActivityIndicator size="small" color="#141414" />
+            <ActivityIndicator size="small" color={AppColors.obsidian} />
           ) : (
             <Text style={styles.btnPrimaryText}>Confirm Pickup</Text>
           )}
@@ -141,7 +142,7 @@ export function DeliveryDetailScreen({
           style={[styles.btn, styles.btnPrimary, busy && styles.btnBusy]}
         >
           {busy ? (
-            <ActivityIndicator size="small" color="#141414" />
+            <ActivityIndicator size="small" color={AppColors.obsidian} />
           ) : (
             <Text style={styles.btnPrimaryText}>Start Transit</Text>
           )}
@@ -180,7 +181,7 @@ export function DeliveryDetailScreen({
             ]}
           >
             {busy ? (
-              <ActivityIndicator size="small" color="#141414" />
+              <ActivityIndicator size="small" color={AppColors.obsidian} />
             ) : (
               <Text style={styles.btnPrimaryText}>Verify PIN &amp; Complete</Text>
             )}
@@ -212,7 +213,7 @@ export function DeliveryDetailScreen({
                 style={[styles.btn, styles.btnDark, busy && styles.btnBusy]}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={AppColors.white} />
                 ) : (
                   <Text style={styles.btnDarkText}>Submit Issue</Text>
                 )}
@@ -226,47 +227,47 @@ export function DeliveryDetailScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F5F2' },
+  root: { flex: 1, backgroundColor: AppColors.bg },
   content: { padding: 16, gap: 12, paddingBottom: 36 },
   backBtn: { paddingVertical: 6 },
-  backText: { fontSize: 13, fontWeight: '700', color: '#141414' },
+  backText: { fontSize: 13, fontWeight: '700', color: AppColors.obsidian },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 18,
     padding: 16,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderId: { fontSize: 18, fontWeight: '800', color: '#141414' },
-  status: { fontSize: 12, fontWeight: '700', color: '#4D7C0F', textTransform: 'capitalize' },
-  fee: { fontSize: 14, fontWeight: '700', color: '#141414' },
-  sectionTitle: { fontSize: 13, fontWeight: '800', color: '#141414', marginBottom: 2 },
-  bold: { fontSize: 15, fontWeight: '700', color: '#141414' },
-  muted: { fontSize: 12, color: '#555' },
+  orderId: { fontSize: 18, fontWeight: '800', color: AppColors.obsidian },
+  status: { fontSize: 12, fontWeight: '700', color: AppColors.limeText, textTransform: 'capitalize' },
+  fee: { fontSize: 14, fontWeight: '700', color: AppColors.obsidian },
+  sectionTitle: { fontSize: 13, fontWeight: '800', color: AppColors.obsidian, marginBottom: 2 },
+  bold: { fontSize: 15, fontWeight: '700', color: AppColors.obsidian },
+  muted: { fontSize: 12, color: AppColors.mutedDark },
   callBtn: {
     marginTop: 8,
-    backgroundColor: '#141414',
+    backgroundColor: AppColors.obsidian,
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
   },
-  callText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  callText: { color: AppColors.white, fontSize: 13, fontWeight: '700' },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  itemName: { fontSize: 13, color: '#141414', flex: 1 },
-  itemSub: { fontSize: 13, fontWeight: '700', color: '#141414' },
+  itemName: { fontSize: 13, color: AppColors.obsidian, flex: 1 },
+  itemSub: { fontSize: 13, fontWeight: '700', color: AppColors.obsidian },
   actionRow: { flexDirection: 'row', gap: 10 },
   btn: { flex: 1, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
   btnBusy: { opacity: 0.65 },
-  btnPrimary: { backgroundColor: '#94C83D' },
-  btnPrimaryText: { color: '#141414', fontSize: 14, fontWeight: '800' },
-  btnDanger: { backgroundColor: '#FEE2E2' },
-  btnDangerText: { color: '#B91C1C', fontSize: 14, fontWeight: '800' },
-  btnDark: { backgroundColor: '#141414' },
-  btnDarkText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  btnPrimary: { backgroundColor: AppColors.lime },
+  btnPrimaryText: { color: AppColors.obsidian, fontSize: 14, fontWeight: '800' },
+  btnDanger: { backgroundColor: AppColors.dangerSoft },
+  btnDangerText: { color: AppColors.dangerText, fontSize: 14, fontWeight: '800' },
+  btnDark: { backgroundColor: AppColors.obsidian },
+  btnDarkText: { color: AppColors.white, fontSize: 13, fontWeight: '700' },
   pinInput: {
-    backgroundColor: '#F4F5F2',
+    backgroundColor: AppColors.bg,
     borderRadius: 12,
     padding: 12,
     fontSize: 18,
@@ -275,9 +276,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 6,
   },
-  issueToggle: { fontSize: 13, fontWeight: '700', color: '#B91C1C' },
+  issueToggle: { fontSize: 13, fontWeight: '700', color: AppColors.dangerText },
   issueInput: {
-    backgroundColor: '#F4F5F2',
+    backgroundColor: AppColors.bg,
     borderRadius: 12,
     padding: 12,
     minHeight: 70,

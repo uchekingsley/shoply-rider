@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppColors } from '../../shared/theme';
 
 export function SupportScreen({ onBack }: { onBack: () => void }) {
   const [subject, setSubject] = useState('');
@@ -53,22 +54,22 @@ export function SupportScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F5F2' },
+  root: { flex: 1, backgroundColor: AppColors.bg },
   content: { padding: 16, gap: 12 },
-  back: { fontSize: 13, fontWeight: '700', color: '#141414' },
-  title: { fontSize: 22, fontWeight: '800', color: '#141414' },
+  back: { fontSize: 13, fontWeight: '700', color: AppColors.obsidian },
+  title: { fontSize: 22, fontWeight: '800', color: AppColors.obsidian },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: AppColors.white,
     borderRadius: 18,
     padding: 16,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: AppColors.border,
   },
-  q: { fontSize: 14, fontWeight: '800', color: '#141414' },
-  a: { fontSize: 12, color: '#555', lineHeight: 18 },
-  input: { backgroundColor: '#F4F5F2', borderRadius: 12, padding: 12, fontSize: 13 },
-  btn: { backgroundColor: '#94C83D', borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
-  btnText: { color: '#141414', fontSize: 13, fontWeight: '800' },
+  q: { fontSize: 14, fontWeight: '800', color: AppColors.obsidian },
+  a: { fontSize: 12, color: AppColors.mutedDark, lineHeight: 18 },
+  input: { backgroundColor: AppColors.bg, borderRadius: 12, padding: 12, fontSize: 13 },
+  btn: { backgroundColor: AppColors.lime, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  btnText: { color: AppColors.obsidian, fontSize: 13, fontWeight: '800' },
 });
 

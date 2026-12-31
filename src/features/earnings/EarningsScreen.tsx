@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { DAILY_WITHDRAWAL_LIMIT_NGN, formatNaira } from '../../services/api';
 import { ActionButton, SurfaceCard } from '../../shared/components';
-import { THEME } from '../../shared/theme';
+import { AppColors, THEME } from '../../shared/theme';
 import type { DeliveryAssignment, RiderPayoutRecord, RiderProfile } from '../../types/rider';
 import { getPayoutStatusMeta } from '../../utils/earningsLogic';
 import { formatShortDate } from '../../utils/formatters';
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: THEME.colors.bg },
   content: { padding: THEME.spacing.lg, gap: 14, paddingBottom: 28 },
   pageTitle: { fontSize: 22, fontWeight: '800', color: THEME.colors.obsidian },
-  heroLabel: { color: '#A3A3A3', fontSize: 12, fontWeight: '600' },
+  heroLabel: { color: AppColors.textSubtle, fontSize: 12, fontWeight: '600' },
   heroValue: { color: THEME.colors.lime, fontSize: 32, fontWeight: '800', marginTop: 4 },
   heroSub: { color: THEME.colors.lightText, fontSize: 12, marginTop: 2 },
   breakdownRow: {
@@ -173,8 +173,8 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255,255,255,0.12)',
   },
   breakdownCell: { flex: 1 },
-  breakdownLabel: { color: '#A3A3A3', fontSize: 11, fontWeight: '600' },
-  breakdownVal: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 2 },
+  breakdownLabel: { color: AppColors.textSubtle, fontSize: 11, fontWeight: '600' },
+  breakdownVal: { color: AppColors.white, fontSize: 13, fontWeight: '800', marginTop: 2 },
   withdrawBtn: { marginTop: 14 },
   quickRow: { flexDirection: 'row', gap: 10 },
   quickBtn: {
